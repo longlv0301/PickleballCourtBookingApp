@@ -4,55 +4,78 @@
       "id": "1",
       "fullName": "Quản Trị Viên Hệ Thống",
       "email": "admin@pickleball.vn",
+      "passwordHash": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
       "phone": "0900000001",
       "role": "ADMIN",
       "status": "ACTIVE",
-      "createdAt": "2026-10-01T08:00:00+07:00"
+      "createdAt": "2026-10-01T08:00:00+07:00",
+      "updatedAt": "2026-10-01T08:00:00+07:00"
     },
     {
       "id": "2",
       "fullName": "Minh Tuấn Nguyễn",
       "email": "owner1@pickleball.vn",
+      "passwordHash": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
       "phone": "0901234567",
       "role": "OWNER",
       "status": "ACTIVE",
-      "createdAt": "2026-10-02T09:00:00+07:00"
+      "createdAt": "2026-10-02T09:00:00+07:00",
+      "updatedAt": "2026-10-02T09:00:00+07:00"
     },
     {
       "id": "3",
       "fullName": "Thu Hà Trần",
       "email": "owner2@pickleball.vn",
+      "passwordHash": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
       "phone": "0912345678",
       "role": "OWNER",
       "status": "ACTIVE",
-      "createdAt": "2026-10-03T09:30:00+07:00"
+      "createdAt": "2026-10-03T09:30:00+07:00",
+      "updatedAt": "2026-10-03T09:30:00+07:00"
     },
     {
       "id": "4",
-      "fullName": "An Nguyễn",
+      "fullName": "An Nguyễn abc",
       "email": "user1@pickleball.vn",
+      "passwordHash": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
       "phone": "0931112223",
       "role": "USER",
       "status": "ACTIVE",
-      "createdAt": "2026-10-05T10:00:00+07:00"
+      "createdAt": "2026-10-05T10:00:00+07:00",
+      "updatedAt": "2026-12-04T06:41:49.337Z"
     },
     {
       "id": "5",
       "fullName": "Bảo Châu Lê",
       "email": "user2@pickleball.vn",
+      "passwordHash": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
       "phone": "0934445556",
       "role": "USER",
       "status": "ACTIVE",
-      "createdAt": "2026-10-06T14:20:00+07:00"
+      "createdAt": "2026-10-06T14:20:00+07:00",
+      "updatedAt": "2026-10-06T14:20:00+07:00"
     },
     {
       "id": "6",
       "fullName": "Hoàng Nam Phạm",
       "email": "user.lock@pickleball.vn",
+      "passwordHash": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
       "phone": "0937778889",
       "role": "USER",
       "status": "ACTIVE",
-      "createdAt": "2026-10-08T16:15:00+07:00"
+      "createdAt": "2026-10-08T16:15:00+07:00",
+      "updatedAt": "2026-10-08T16:15:00+07:00"
+    },
+    {
+      "id": "7",
+      "fullName": "abc",
+      "email": "abc@gmail.com",
+      "passwordHash": "$mock$sha256$003cca4ea2eea1737f04d0df842faa65ea7d74a0348b40ad351252c91a1c0bcd",
+      "phone": "0192849125",
+      "role": "USER",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-04T07:03:25.142Z",
+      "updatedAt": "2026-12-04T07:05:21.925Z"
     }
   ],
   "court-types": [
@@ -72,241 +95,175 @@
       "description": "Sân cao cấp đạt chuẩn thi đấu, có điều hòa và khu nghỉ VIP"
     }
   ],
-  "districts": [
-    { "id": "1", "name": "Quận 1" },
-    { "id": "2", "name": "Quận 3" },
-    { "id": "3", "name": "Quận 7" },
-    { "id": "4", "name": "Quận Bình Thạnh" },
-    { "id": "5", "name": "Thành phố Thủ Đức" }
-  ],
   "facilities": [
     {
       "id": "1",
-      "ownerId": 2,
+      "ownerId": "2",
       "name": "Pickle Hub Quận 1",
       "address": "12 Lê Lợi, Phường Bến Nghé",
       "district": "Quận 1",
+      "city": "TP. Hồ Chí Minh",
       "phone": "0901234567",
       "description": "Tổ hợp sân Pickleball trung tâm Quận 1, có bãi giữ xe rộng và khu vực thay đồ hiện đại.",
       "imageUrl": "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=900&q=80",
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "createdAt": "2026-10-10T08:00:00+07:00",
+      "updatedAt": "2026-10-10T08:00:00+07:00"
     },
     {
       "id": "2",
-      "ownerId": 2,
+      "ownerId": "2",
       "name": "Pickle Hub Phú Mỹ Hưng",
       "address": "45 Nguyễn Văn Linh, Phường Tân Phú",
       "district": "Quận 7",
+      "city": "TP. Hồ Chí Minh",
       "phone": "0901234568",
       "description": "Cụm sân ngoài trời thoáng đãng tại khu đô thị Phú Mỹ Hưng, thuận tiện giao lưu nhóm.",
       "imageUrl": "https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?auto=format&fit=crop&w=900&q=80",
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "createdAt": "2026-10-11T09:00:00+07:00",
+      "updatedAt": "2026-10-11T09:00:00+07:00"
     },
     {
       "id": "3",
-      "ownerId": 3,
+      "ownerId": "3",
       "name": "Saigon Pickleball Arena",
       "address": "88 Xuân Thủy, Phường Thảo Điền",
       "district": "Thành phố Thủ Đức",
+      "city": "TP. Hồ Chí Minh",
       "phone": "0912345678",
       "description": "Cụm sân tiêu chuẩn quốc tế tại Thảo Điền, hỗ trợ cho thuê vợt và bóng thi đấu.",
       "imageUrl": "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=900&q=80",
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "createdAt": "2026-10-12T10:30:00+07:00",
+      "updatedAt": "2026-10-12T10:30:00+07:00"
     },
     {
       "id": "4",
-      "ownerId": 2,
+      "ownerId": "2",
       "name": "Pickle Hub Bình Thạnh",
       "address": "120 Điện Biên Phủ, Phường 17",
       "district": "Quận Bình Thạnh",
+      "city": "TP. Hồ Chí Minh",
       "phone": "0901234569",
       "description": "Cơ sở tạm ngưng hoạt động để nâng cấp mái che và hệ thống chiếu sáng.",
       "imageUrl": "https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=900&q=80",
-      "status": "INACTIVE"
+      "status": "INACTIVE",
+      "createdAt": "2026-10-15T14:00:00+07:00",
+      "updatedAt": "2026-11-20T09:00:00+07:00"
     }
   ],
   "courts": [
     {
       "id": "1",
-      "facilityId": 1,
-      "ownerId": 2,
-      "courtTypeId": 1,
+      "facilityId": "1",
+      "courtTypeId": "1",
       "name": "Sân A1 - Indoor Chuẩn Thi Đấu",
-      "type": "Indoor",
-      "surface": "Acrylic",
       "description": "Sân trong nhà có mái che cao, mặt sân Acrylic độ nảy ổn định.",
+      "surface": "Acrylic",
       "pricePerHour": 150000,
       "imageUrl": "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=900&q=80",
       "status": "ACTIVE",
-      "facility": {
-        "id": 1,
-        "name": "Pickle Hub Quận 1",
-        "address": "12 Lê Lợi, Phường Bến Nghé",
-        "district": "Quận 1",
-        "phone": "0901234567",
-        "status": "ACTIVE"
-      }
+      "createdAt": "2026-10-10T08:30:00+07:00",
+      "updatedAt": "2026-10-10T08:30:00+07:00"
     },
     {
       "id": "2",
-      "facilityId": 1,
-      "ownerId": 2,
-      "courtTypeId": 1,
+      "facilityId": "1",
+      "courtTypeId": "1",
       "name": "Sân A2 - Indoor Tiêu Chuẩn",
-      "type": "Indoor",
-      "surface": "Acrylic",
       "description": "Sân trong nhà yên tĩnh, phù hợp luyện tập kỹ thuật và đánh đôi.",
+      "surface": "Acrylic",
       "pricePerHour": 140000,
       "imageUrl": "https://images.unsplash.com/photo-1519611103964-90f61a50d3e6?auto=format&fit=crop&w=900&q=80",
       "status": "ACTIVE",
-      "facility": {
-        "id": 1,
-        "name": "Pickle Hub Quận 1",
-        "address": "12 Lê Lợi, Phường Bến Nghé",
-        "district": "Quận 1",
-        "phone": "0901234567",
-        "status": "ACTIVE"
-      }
+      "createdAt": "2026-10-10T08:35:00+07:00",
+      "updatedAt": "2026-10-10T08:35:00+07:00"
     },
     {
       "id": "3",
-      "facilityId": 1,
-      "ownerId": 2,
-      "courtTypeId": 3,
+      "facilityId": "1",
+      "courtTypeId": "3",
       "name": "Sân A3 - Premium VIP",
-      "type": "Premium",
-      "surface": "Cushion Acrylic",
       "description": "Sân VIP mặt đệm giảm chấn, điều hòa toàn phần và khu vực chờ riêng.",
+      "surface": "Cushion Acrylic",
       "pricePerHour": 220000,
       "imageUrl": "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=900&q=80",
       "status": "ACTIVE",
-      "facility": {
-        "id": 1,
-        "name": "Pickle Hub Quận 1",
-        "address": "12 Lê Lợi, Phường Bến Nghé",
-        "district": "Quận 1",
-        "phone": "0901234567",
-        "status": "ACTIVE"
-      }
+      "createdAt": "2026-10-10T08:40:00+07:00",
+      "updatedAt": "2026-10-10T08:40:00+07:00"
     },
     {
       "id": "4",
-      "facilityId": 2,
-      "ownerId": 2,
-      "courtTypeId": 2,
+      "facilityId": "2",
+      "courtTypeId": "2",
       "name": "Sân B1 - Outdoor Mát Mẻ",
-      "type": "Outdoor",
-      "surface": "Asphalt Phủ Sơn",
       "description": "Sân ngoài trời nhiều cây xanh xung quanh, thích hợp chơi sáng sớm và chiều mát.",
+      "surface": "Asphalt Phủ Sơn",
       "pricePerHour": 110000,
       "imageUrl": "https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?auto=format&fit=crop&w=900&q=80",
       "status": "ACTIVE",
-      "facility": {
-        "id": 2,
-        "name": "Pickle Hub Phú Mỹ Hưng",
-        "address": "45 Nguyễn Văn Linh, Phường Tân Phú",
-        "district": "Quận 7",
-        "phone": "0901234568",
-        "status": "ACTIVE"
-      }
+      "createdAt": "2026-10-11T09:30:00+07:00",
+      "updatedAt": "2026-10-11T09:30:00+07:00"
     },
     {
       "id": "5",
-      "facilityId": 2,
-      "ownerId": 2,
-      "courtTypeId": 2,
+      "facilityId": "2",
+      "courtTypeId": "2",
       "name": "Sân B2 - Outdoor Đèn LED",
-      "type": "Outdoor",
-      "surface": "Asphalt Phủ Sơn",
       "description": "Đang sơn lại vạch kẻ và bảo dưỡng bề mặt sân, dự kiến hoạt động lại tuần tới.",
+      "surface": "Asphalt Phủ Sơn",
       "pricePerHour": 120000,
       "imageUrl": "https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=900&q=80",
       "status": "MAINTENANCE",
-      "facility": {
-        "id": 2,
-        "name": "Pickle Hub Phú Mỹ Hưng",
-        "address": "45 Nguyễn Văn Linh, Phường Tân Phú",
-        "district": "Quận 7",
-        "phone": "0901234568",
-        "status": "ACTIVE"
-      }
+      "createdAt": "2026-10-11T09:35:00+07:00",
+      "updatedAt": "2026-12-01T11:00:00+07:00"
     },
     {
       "id": "6",
-      "facilityId": 3,
-      "ownerId": 3,
-      "courtTypeId": 1,
+      "facilityId": "3",
+      "courtTypeId": "1",
       "name": "Sân C1 - Indoor Thảo Điền",
-      "type": "Indoor",
-      "surface": "Acrylic",
       "description": "Sân trong nhà rộng rãi, khoảng trống biên thoải mái cho các pha cứu bóng.",
+      "surface": "Acrylic",
       "pricePerHour": 160000,
       "imageUrl": "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=900&q=80",
       "status": "ACTIVE",
-      "facility": {
-        "id": 3,
-        "name": "Saigon Pickleball Arena",
-        "address": "88 Xuân Thủy, Phường Thảo Điền",
-        "district": "Thành phố Thủ Đức",
-        "phone": "0912345678",
-        "status": "ACTIVE"
-      }
+      "createdAt": "2026-10-12T11:00:00+07:00",
+      "updatedAt": "2026-10-12T11:00:00+07:00"
     },
     {
       "id": "7",
-      "facilityId": 3,
-      "ownerId": 3,
-      "courtTypeId": 3,
+      "facilityId": "3",
+      "courtTypeId": "3",
       "name": "Sân C2 - Premium Arena",
-      "type": "Premium",
-      "surface": "Cushion Acrylic",
       "description": "Sân trung tâm chuẩn giải đấu, có khán đài nhỏ và bảng điểm điện tử.",
+      "surface": "Cushion Acrylic",
       "pricePerHour": 250000,
       "imageUrl": "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=900&q=80",
       "status": "ACTIVE",
-      "facility": {
-        "id": 3,
-        "name": "Saigon Pickleball Arena",
-        "address": "88 Xuân Thủy, Phường Thảo Điền",
-        "district": "Thành phố Thủ Đức",
-        "phone": "0912345678",
-        "status": "ACTIVE"
-      }
+      "createdAt": "2026-10-12T11:05:00+07:00",
+      "updatedAt": "2026-10-12T11:05:00+07:00"
     },
     {
       "id": "8",
-      "facilityId": 4,
-      "ownerId": 2,
-      "courtTypeId": 2,
+      "facilityId": "4",
+      "courtTypeId": "2",
       "name": "Sân D1 - Outdoor Bình Thạnh",
-      "type": "Outdoor",
-      "surface": "Acrylic",
       "description": "Thuộc cơ sở đang tạm ngưng hoạt động, không hiển thị trên trang công khai.",
+      "surface": "Acrylic",
       "pricePerHour": 100000,
       "imageUrl": "https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?auto=format&fit=crop&w=900&q=80",
       "status": "ACTIVE",
-      "facility": {
-        "id": 4,
-        "name": "Pickle Hub Bình Thạnh",
-        "address": "120 Điện Biên Phủ, Phường 17",
-        "district": "Quận Bình Thạnh",
-        "phone": "0901234569",
-        "status": "INACTIVE"
-      }
+      "createdAt": "2026-10-15T14:30:00+07:00",
+      "updatedAt": "2026-10-15T14:30:00+07:00"
     }
   ],
   "bookings": [
     {
       "id": "1",
-      "courtId": 1,
-      "courtName": "Sân A1 - Indoor Chuẩn Thi Đấu",
-      "facilityId": 1,
-      "facilityName": "Pickle Hub Quận 1",
-      "address": "12 Lê Lợi, Phường Bến Nghé",
-      "ownerId": 2,
-      "userId": 4,
-      "userFullName": "An Nguyễn",
-      "userPhone": "0931112223",
+      "userId": "4",
+      "courtId": "1",
       "bookingDate": "2026-12-05",
       "startTime": "18:00",
       "endTime": "20:00",
@@ -314,20 +271,13 @@
       "status": "PENDING",
       "note": "Mang vợt riêng, đặt thêm 1 hộp bóng",
       "decisionNote": null,
-      "canCancel": true,
-      "createdAt": "2026-12-03T10:15:00+07:00"
+      "createdAt": "2026-12-03T10:15:00+07:00",
+      "updatedAt": "2026-12-03T10:15:00+07:00"
     },
     {
       "id": "2",
-      "courtId": 3,
-      "courtName": "Sân A3 - Premium VIP",
-      "facilityId": 1,
-      "facilityName": "Pickle Hub Quận 1",
-      "address": "12 Lê Lợi, Phường Bến Nghé",
-      "ownerId": 2,
-      "userId": 5,
-      "userFullName": "Bảo Châu Lê",
-      "userPhone": "0934445556",
+      "userId": "5",
+      "courtId": "3",
       "bookingDate": "2026-12-06",
       "startTime": "08:00",
       "endTime": "10:00",
@@ -335,20 +285,13 @@
       "status": "PENDING",
       "note": "Nhóm 4 người giao lưu cuối tuần",
       "decisionNote": null,
-      "canCancel": true,
-      "createdAt": "2026-12-03T11:30:00+07:00"
+      "createdAt": "2026-12-03T11:30:00+07:00",
+      "updatedAt": "2026-12-03T11:30:00+07:00"
     },
     {
       "id": "3",
-      "courtId": 6,
-      "courtName": "Sân C1 - Indoor Thảo Điền",
-      "facilityId": 3,
-      "facilityName": "Saigon Pickleball Arena",
-      "address": "88 Xuân Thủy, Phường Thảo Điền",
-      "ownerId": 3,
-      "userId": 4,
-      "userFullName": "An Nguyễn",
-      "userPhone": "0931112223",
+      "userId": "4",
+      "courtId": "6",
       "bookingDate": "2026-12-06",
       "startTime": "17:00",
       "endTime": "19:00",
@@ -356,20 +299,13 @@
       "status": "PENDING",
       "note": "Thuê thêm 2 vợt tại quầy",
       "decisionNote": null,
-      "canCancel": true,
-      "createdAt": "2026-12-03T12:00:00+07:00"
+      "createdAt": "2026-12-03T12:00:00+07:00",
+      "updatedAt": "2026-12-03T12:00:00+07:00"
     },
     {
       "id": "4",
-      "courtId": 1,
-      "courtName": "Sân A1 - Indoor Chuẩn Thi Đấu",
-      "facilityId": 1,
-      "facilityName": "Pickle Hub Quận 1",
-      "address": "12 Lê Lợi, Phường Bến Nghé",
-      "ownerId": 2,
-      "userId": 5,
-      "userFullName": "Bảo Châu Lê",
-      "userPhone": "0934445556",
+      "userId": "5",
+      "courtId": "1",
       "bookingDate": "2026-12-05",
       "startTime": "16:00",
       "endTime": "18:00",
@@ -377,20 +313,13 @@
       "status": "APPROVED",
       "note": "Đánh đôi nam nữ",
       "decisionNote": null,
-      "canCancel": true,
-      "createdAt": "2026-12-02T15:00:00+07:00"
+      "createdAt": "2026-12-02T15:00:00+07:00",
+      "updatedAt": "2026-12-02T16:00:00+07:00"
     },
     {
       "id": "5",
-      "courtId": 7,
-      "courtName": "Sân C2 - Premium Arena",
-      "facilityId": 3,
-      "facilityName": "Saigon Pickleball Arena",
-      "address": "88 Xuân Thủy, Phường Thảo Điền",
-      "ownerId": 3,
-      "userId": 4,
-      "userFullName": "An Nguyễn",
-      "userPhone": "0931112223",
+      "userId": "4",
+      "courtId": "7",
       "bookingDate": "2026-12-07",
       "startTime": "19:00",
       "endTime": "21:00",
@@ -398,20 +327,13 @@
       "status": "APPROVED",
       "note": "Trận giao hữu câu lạc bộ",
       "decisionNote": null,
-      "canCancel": true,
-      "createdAt": "2026-12-02T16:45:00+07:00"
+      "createdAt": "2026-12-02T16:45:00+07:00",
+      "updatedAt": "2026-12-02T17:30:00+07:00"
     },
     {
       "id": "6",
-      "courtId": 2,
-      "courtName": "Sân A2 - Indoor Tiêu Chuẩn",
-      "facilityId": 1,
-      "facilityName": "Pickle Hub Quận 1",
-      "address": "12 Lê Lợi, Phường Bến Nghé",
-      "ownerId": 2,
-      "userId": 4,
-      "userFullName": "An Nguyễn",
-      "userPhone": "0931112223",
+      "userId": "4",
+      "courtId": "2",
       "bookingDate": "2026-11-28",
       "startTime": "08:00",
       "endTime": "10:00",
@@ -419,20 +341,13 @@
       "status": "APPROVED",
       "note": "Luyện tập cuối tuần",
       "decisionNote": null,
-      "canCancel": false,
-      "createdAt": "2026-11-25T09:00:00+07:00"
+      "createdAt": "2026-11-25T09:00:00+07:00",
+      "updatedAt": "2026-11-25T10:00:00+07:00"
     },
     {
       "id": "7",
-      "courtId": 6,
-      "courtName": "Sân C1 - Indoor Thảo Điền",
-      "facilityId": 3,
-      "facilityName": "Saigon Pickleball Arena",
-      "address": "88 Xuân Thủy, Phường Thảo Điền",
-      "ownerId": 3,
-      "userId": 5,
-      "userFullName": "Bảo Châu Lê",
-      "userPhone": "0934445556",
+      "userId": "5",
+      "courtId": "6",
       "bookingDate": "2026-11-30",
       "startTime": "18:00",
       "endTime": "20:00",
@@ -440,20 +355,13 @@
       "status": "APPROVED",
       "note": null,
       "decisionNote": null,
-      "canCancel": false,
-      "createdAt": "2026-11-28T13:10:00+07:00"
+      "createdAt": "2026-11-28T13:10:00+07:00",
+      "updatedAt": "2026-11-28T14:00:00+07:00"
     },
     {
       "id": "8",
-      "courtId": 5,
-      "courtName": "Sân B2 - Outdoor Đèn LED",
-      "facilityId": 2,
-      "facilityName": "Pickle Hub Phú Mỹ Hưng",
-      "address": "45 Nguyễn Văn Linh, Phường Tân Phú",
-      "ownerId": 2,
-      "userId": 4,
-      "userFullName": "An Nguyễn",
-      "userPhone": "0931112223",
+      "userId": "4",
+      "courtId": "5",
       "bookingDate": "2026-12-05",
       "startTime": "14:00",
       "endTime": "16:00",
@@ -461,20 +369,13 @@
       "status": "REJECTED",
       "note": "Chơi cùng bạn",
       "decisionNote": "Sân đang bảo trì bề mặt, mong quý khách thông cảm chọn sân khác.",
-      "canCancel": false,
-      "createdAt": "2026-12-01T10:00:00+07:00"
+      "createdAt": "2026-12-01T10:00:00+07:00",
+      "updatedAt": "2026-12-01T11:05:00+07:00"
     },
     {
       "id": "9",
-      "courtId": 4,
-      "courtName": "Sân B1 - Outdoor Mát Mẻ",
-      "facilityId": 2,
-      "facilityName": "Pickle Hub Phú Mỹ Hưng",
-      "address": "45 Nguyễn Văn Linh, Phường Tân Phú",
-      "ownerId": 2,
-      "userId": 5,
-      "userFullName": "Bảo Châu Lê",
-      "userPhone": "0934445556",
+      "userId": "5",
+      "courtId": "4",
       "bookingDate": "2026-12-08",
       "startTime": "07:00",
       "endTime": "09:00",
@@ -482,20 +383,13 @@
       "status": "CANCELLED",
       "note": "Đổi lịch công tác đột xuất",
       "decisionNote": null,
-      "canCancel": false,
-      "createdAt": "2026-12-01T18:20:00+07:00"
+      "createdAt": "2026-12-01T18:20:00+07:00",
+      "updatedAt": "2026-12-02T08:00:00+07:00"
     },
     {
       "id": "10",
-      "courtId": 3,
-      "courtName": "Sân A3 - Premium VIP",
-      "facilityId": 1,
-      "facilityName": "Pickle Hub Quận 1",
-      "address": "12 Lê Lợi, Phường Bến Nghé",
-      "ownerId": 2,
-      "userId": 4,
-      "userFullName": "An Nguyễn",
-      "userPhone": "0931112223",
+      "userId": "4",
+      "courtId": "3",
       "bookingDate": "2026-11-25",
       "startTime": "10:00",
       "endTime": "12:00",
@@ -503,8 +397,8 @@
       "status": "EXPIRED",
       "note": "Đặt sân buổi trưa",
       "decisionNote": null,
-      "canCancel": false,
-      "createdAt": "2026-11-24T20:00:00+07:00"
+      "createdAt": "2026-11-24T20:00:00+07:00",
+      "updatedAt": "2026-11-25T10:05:00+07:00"
     }
   ]
 }
