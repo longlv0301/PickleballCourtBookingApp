@@ -129,13 +129,13 @@ frontend/
 | `/users/me`                       | GET    | Lấy hồ sơ & đồng bộ role/status hiện tại                                                                                         | `AuthContext`, `Profile`                          | Đã tích hợp `AuthContext` & `Profile` |
 | `/users/me`                       | PUT    | Cập nhật hồ sơ (`fullName`, `phone`)                                                                                             | `Profile`                                         | Đã tích hợp `Profile`     |
 | `/users/me/password`              | PATCH  | Đổi mật khẩu (`oldPassword`, `newPassword`)                                                                                      | `Profile`                                         | Đã tích hợp `Profile`     |
-| `/court-types`                    | GET    | Danh sách loại sân (seed cố định)                                                                                                | `Home`, `OwnerCourts`                             | Chưa tích hợp       |
-| `/facilities`                     | GET    | Danh sách cơ sở ACTIVE (`keyword`, `district`, `page`, `size`)                                                                   | `Home` (dropdown lọc cơ sở)                       | Chưa tích hợp       |
-| `/facilities/districts`           | GET    | Danh sách quận/huyện chuẩn hóa                                                                                                   | `Home`, `OwnerFacilities`                         | Chưa tích hợp       |
-| `/facilities/{id}`                | GET    | Chi tiết cơ sở kèm danh sách sân                                                                                                 | `FacilityDetail`                                  | Chưa tích hợp       |
-| `/courts`                         | GET    | Danh sách sân thuộc cơ sở ACTIVE (`keyword`, `typeId`, `facilityId`, `district`, `minPrice`, `maxPrice`, `sort`, `page`, `size`) | `Home`                                            | Chưa tích hợp       |
-| `/courts/{id}`                    | GET    | Chi tiết sân & thông tin cơ sở                                                                                                   | `CourtDetail`                                     | Chưa tích hợp       |
-| `/courts/{id}/availability?date=` | GET    | Các khung giờ đã đặt (PENDING/APPROVED) của sân theo ngày                                                                        | `CourtDetail` / `BookingForm`                     | Chưa tích hợp       |
+| `/court-types`                    | GET    | Danh sách loại sân (seed cố định)                                                                                                | `Home`, `OwnerCourts`                             | Đã tích hợp `Home`  |
+| `/facilities`                     | GET    | Danh sách cơ sở ACTIVE (`keyword`, `district`, `page`, `size`)                                                                   | `Home` (dropdown lọc cơ sở)                       | Đã tích hợp `Home`  |
+| `/facilities/districts`           | GET    | Danh sách quận/huyện chuẩn hóa                                                                                                   | `Home`, `OwnerFacilities`                         | Đã tích hợp `Home`  |
+| `/facilities/{id}`                | GET    | Chi tiết cơ sở kèm danh sách sân                                                                                                 | `FacilityDetail`                                  | Đã tích hợp `FacilityDetail` |
+| `/courts`                         | GET    | Danh sách sân thuộc cơ sở ACTIVE (`keyword`, `typeId`, `facilityId`, `district`, `minPrice`, `maxPrice`, `sort`, `page`, `size`) | `Home`                                            | Đã tích hợp `Home`  |
+| `/courts/{id}`                    | GET    | Chi tiết sân & thông tin cơ sở                                                                                                   | `CourtDetail`                                     | Đã tích hợp `CourtDetail` |
+| `/courts/{id}/availability?date=` | GET    | Các khung giờ đã đặt (PENDING/APPROVED) của sân theo ngày                                                                        | `CourtDetail` / `BookingForm`                     | Đã viết `courtApi`  |
 | `/bookings`                       | POST   | Tạo booking mới                                                                                                                  | `CourtDetail` / `BookingForm`                     | Chưa tích hợp       |
 | `/bookings/me`                    | GET    | Danh sách booking của mình (`status`, `fromDate`, `toDate`, `sort`, `page`, `size`)                                              | `MyBookings`                                      | Chưa tích hợp       |
 | `/bookings/{id}`                  | GET    | Chi tiết một booking của mình                                                                                                    | `MyBookings` (Modal/Drawer)                       | Chưa tích hợp       |
@@ -166,9 +166,9 @@ frontend/
 
 | Trang                        | Route                        | Mô tả                                                                                                                               | Role truy cập                  | API cần dùng                                                                                                               | Trạng thái |
 | :--------------------------- | :--------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------- | :--------- |
-| Trang chủ (Danh sách sân)    | `/`                          | Tìm kiếm theo từ khóa, lọc loại sân/quận/cơ sở/khoảng giá, sort giá/tên, grid 1/2/3 cột, phân trang                                 | Public (tất cả)                | `GET /courts`, `GET /court-types`, `GET /facilities/districts`, `GET /facilities`                                          | Chưa làm   |
-| Chi tiết sân & Đặt sân       | `/courts/:id`                | Thông tin sân & cơ sở, lịch trống theo ngày (phân biệt PENDING/APPROVED), form đặt sân, cảnh báo sân MAINTENANCE                    | Public (đặt sân cần đăng nhập) | `GET /courts/{id}`, `GET /courts/{id}/availability`, `POST /bookings`                                                      | Chưa làm   |
-| Chi tiết cơ sở               | `/facilities/:id`            | Thông tin cơ sở và danh sách sân trực thuộc                                                                                         | Public (tất cả)                | `GET /facilities/{id}`                                                                                                     | Chưa làm   |
+| Trang chủ (Danh sách sân)    | `/`                          | Tìm kiếm theo từ khóa, lọc loại sân/quận/cơ sở/khoảng giá, sort giá/tên, grid 1/2/3 cột, phân trang                                 | Public (tất cả)                | `GET /courts`, `GET /court-types`, `GET /facilities/districts`, `GET /facilities`                                          | Hoàn thành |
+| Chi tiết sân & Đặt sân       | `/courts/:id`                | Thông tin sân & cơ sở, lịch trống theo ngày (phân biệt PENDING/APPROVED), form đặt sân, cảnh báo sân MAINTENANCE                    | Public (đặt sân cần đăng nhập) | `GET /courts/{id}`, `GET /courts/{id}/availability`, `POST /bookings`                                                      | Một phần (chờ `BookingForm`) |
+| Chi tiết cơ sở               | `/facilities/:id`            | Thông tin cơ sở và danh sách sân trực thuộc                                                                                         | Public (tất cả)                | `GET /facilities/{id}`                                                                                                     | Hoàn thành |
 | Đăng nhập                    | `/login`                     | Form email/mật khẩu, redirect theo role hoặc quay lại trang trước (giữ ngày/giờ đặt sân)                                            | Chỉ Guest                      | `POST /auth/login`                                                                                                         | Hoàn thành |
 | Đăng ký                      | `/register`                  | Form họ tên, email, SĐT, mật khẩu; tạo tài khoản `USER`                                                                             | Chỉ Guest                      | `POST /auth/register`                                                                                                      | Hoàn thành |
 | Hồ sơ cá nhân                | `/profile`                   | Xem thông tin tài khoản, sửa họ tên & SĐT, form đổi mật khẩu                                                                        | `USER`, `OWNER`, `ADMIN`       | `GET /users/me`, `PUT /users/me`, `PATCH /users/me/password`                                                               | Hoàn thành |
@@ -192,7 +192,7 @@ frontend/
 | `Layout`         | Khung trang chung gồm `Navbar`, container nội dung chính và footer                                                                                                      | Tất cả các trang chính                                                                                           | Hoàn thành |
 | `ProtectedRoute` | Route guard kiểm tra đăng nhập và `allowedRoles`, chuyển `/login` hoặc `/403`                                                                                           | `AppRoutes`                                                                                                      | Hoàn thành |
 | `GuestOnlyRoute` | Chặn user đã đăng nhập quay lại `/login`, `/register` (redirect theo role)                                                                                              | `AppRoutes`                                                                                                      | Hoàn thành |
-| `CourtCard`      | Thẻ hiển thị tóm tắt sân (ảnh + fallback, tên, loại sân, cơ sở, quận, giá/giờ, badge MAINTENANCE)                                                                       | `Home`, `FacilityDetail`                                                                                         | Chưa làm   |
+| `CourtCard`      | Thẻ hiển thị tóm tắt sân (ảnh + fallback, tên, loại sân, cơ sở, quận, giá/giờ, badge MAINTENANCE)                                                                       | `Home`, `FacilityDetail`                                                                                         | Hoàn thành |
 | `BookingForm`    | Form chọn ngày, hiển thị timeline/lưới khung giờ trống (06:00–22:00), chọn giờ bắt đầu/kết thúc (1–3h), ước tính tổng tiền, ghi chú                                     | `CourtDetail`                                                                                                    | Chưa làm   |
 | `StatusBadge`    | Hiển thị badge trạng thái booking (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `EXPIRED`, và `Đã hoàn thành` nếu APPROVED đã qua giờ) / trạng thái sân, cơ sở, user | `MyBookings`, `OwnerBookings`, `OwnerCourtBookings`, `OwnerFacilities`, `OwnerCourts`, `AdminUsers`, `CourtCard` | Hoàn thành |
 | `ConfirmModal`   | Hộp thoại xác nhận hành động (xóa, hủy, khóa/mở khóa, đổi role, duyệt); hỗ trợ chế độ nhập lý do bắt buộc (`decisionNote`) cho Owner Reject/Cancel                      | `MyBookings`, `OwnerFacilities`, `OwnerCourts`, `OwnerBookings`, `AdminUsers`                                    | Hoàn thành |
@@ -274,30 +274,30 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ### Giai đoạn 2: Cơ sở & Sân công khai
 
-- [ ] **[FE-013] Xây dựng `courtApi.js`** — viết các hàm gọi API công khai: `getCourts(params)`, `getCourtById(id)`, `getCourtAvailability(id, date)`, `getCourtTypes()`, `getFacilities(params)`, `getFacilityById(id)`, `getDistricts()`
+- [x] **[FE-013] Xây dựng `courtApi.js`** — viết các hàm gọi API công khai: `getCourts(params)`, `getCourtById(id)`, `getCourtAvailability(id, date)`, `getCourtTypes()`, `getFacilities(params)`, `getFacilityById(id)`, `getDistricts()`
   - Tiêu chí hoàn thành: Truyền đúng query params (`keyword`, `typeId`, `facilityId`, `district`, `minPrice`, `maxPrice`, `sort`, `page`, `size`, `date`), lọc bỏ param rỗng trước khi gửi.
   - Phụ thuộc: `[FE-004]`
   - File liên quan: `frontend/src/api/courtApi.js`
 
-- [ ] **[FE-014] Xây dựng component `CourtCard`** — hiển thị ảnh sân (kèm ảnh fallback nếu thiếu/lỗi URL), tên sân, loại sân, tên cơ sở, quận/huyện, giá/giờ (`formatCurrency`), badge "Đang bảo trì" nếu `status === 'MAINTENANCE'`, nút xem chi tiết dẫn tới `/courts/:id`
+- [x] **[FE-014] Xây dựng component `CourtCard`** — hiển thị ảnh sân (kèm ảnh fallback nếu thiếu/lỗi URL), tên sân, loại sân, tên cơ sở, quận/huyện, giá/giờ (`formatCurrency`), badge "Đang bảo trì" nếu `status === 'MAINTENANCE'`, nút xem chi tiết dẫn tới `/courts/:id`
   - Tiêu chí hoàn thành: Card cân đối, ảnh không vỡ tỉ lệ, phân biệt rõ sân `ACTIVE` và `MAINTENANCE`.
   - Phụ thuộc: `[FE-003]`, `[FE-006]`
-  - File liên quan: `frontend/src/components/CourtCard.jsx`
+  - File liên quan: `frontend/src/components/CourtCard.jsx`, `frontend/src/index.css`
 
-- [ ] **[FE-015] Xây dựng Trang chủ / Danh sách sân (`/`)** — tích hợp thanh tìm kiếm từ khóa (debounce hoặc nút tìm), bộ lọc (loại sân, quận/huyện lấy từ API, cơ sở, khoảng giá min–max), sắp xếp (giá tăng/giảm, tên A–Z), grid responsive 1/2/3 cột, phân trang và đủ 4 trạng thái loading/empty/error/success; đồng bộ bộ lọc với URL query params (nếu cần) và có nút "Xóa bộ lọc"
+- [x] **[FE-015] Xây dựng Trang chủ / Danh sách sân (`/`)** — tích hợp thanh tìm kiếm từ khóa (debounce hoặc nút tìm), bộ lọc (loại sân, quận/huyện lấy từ API, cơ sở, khoảng giá min–max), sắp xếp (giá tăng/giảm, tên A–Z), grid responsive 1/2/3 cột, phân trang và đủ 4 trạng thái loading/empty/error/success; đồng bộ bộ lọc với URL query params (nếu cần) và có nút "Xóa bộ lọc"
   - Tiêu chí hoàn thành: Lọc/tìm/sắp xếp/phân trang hoạt động đúng; reset `page=0` khi đổi bộ lọc; hiển thị `EmptyState` khi không có sân phù hợp.
   - Phụ thuộc: `[FE-005]`, `[FE-006]`, `[FE-013]`, `[FE-014]`
-  - File liên quan: `frontend/src/pages/Home.jsx`
+  - File liên quan: `frontend/src/pages/Home.jsx`, `frontend/src/routes/AppRoutes.jsx`
 
-- [ ] **[FE-016] Xây dựng Trang chi tiết sân (`/courts/:id`) — phần thông tin sân & cơ sở** — gọi `GET /courts/{id}`, hiển thị ảnh lớn, mô tả, loại sân, mặt sân, giá/giờ, trạng thái sân, card thông tin cơ sở (tên, địa chỉ, quận, SĐT, liên kết tới `/facilities/:id`); xử lý loading, 404/error
+- [x] **[FE-016] Xây dựng Trang chi tiết sân (`/courts/:id`) — phần thông tin sân & cơ sở** — gọi `GET /courts/{id}`, hiển thị ảnh lớn, mô tả, loại sân, mặt sân, giá/giờ, trạng thái sân, card thông tin cơ sở (tên, địa chỉ, quận, SĐT, liên kết tới `/facilities/:id`); xử lý loading, 404/error
   - Tiêu chí hoàn thành: Hiển thị đầy đủ thông tin sân và cơ sở; sân `MAINTENANCE` có banner cảnh báo rõ ràng; xử lý tốt trường hợp ID không tồn tại (404).
   - Phụ thuộc: `[FE-006]`, `[FE-013]`
-  - File liên quan: `frontend/src/pages/CourtDetail.jsx`
+  - File liên quan: `frontend/src/pages/CourtDetail.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/src/index.css`
 
-- [ ] **[FE-017] Xây dựng Trang chi tiết cơ sở (`/facilities/:id`)** — gọi `GET /facilities/{id}`, hiển thị thông tin cơ sở (ảnh, tên, địa chỉ, quận, SĐT, mô tả) và grid các `CourtCard` thuộc cơ sở đó
+- [x] **[FE-017] Xây dựng Trang chi tiết cơ sở (`/facilities/:id`)** — gọi `GET /facilities/{id}`, hiển thị thông tin cơ sở (ảnh, tên, địa chỉ, quận, SĐT, mô tả) và grid các `CourtCard` thuộc cơ sở đó
   - Tiêu chí hoàn thành: Hiển thị đúng thông tin cơ sở và danh sách sân trực thuộc; xử lý đủ loading/empty/error.
   - Phụ thuộc: `[FE-013]`, `[FE-014]`
-  - File liên quan: `frontend/src/pages/FacilityDetail.jsx`
+  - File liên quan: `frontend/src/pages/FacilityDetail.jsx`, `frontend/src/routes/AppRoutes.jsx`
 
 ### Giai đoạn 3: Đặt sân & Lịch sử đặt sân (Booking Flow)
 
@@ -398,11 +398,11 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ## 7. Đang thực hiện (Current Focus)
 
-- **Đang làm:** Chưa bắt đầu task mới (vừa hoàn tất `[FE-012]` — xong toàn bộ **Giai đoạn 1: Xác thực, Phân quyền & Điều hướng**).
-- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 2: Cơ sở & Sân công khai):**
-  1. `[FE-013]` Xây dựng `courtApi.js`
-  2. `[FE-014]` Xây dựng component `CourtCard`
-  3. `[FE-015]` Xây dựng Trang chủ / Danh sách sân (`/`)
+- **Đang làm:** Chưa bắt đầu task mới (vừa hoàn tất `[FE-017]` — xong toàn bộ **Giai đoạn 2: Cơ sở & Sân công khai**).
+- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 3: Đặt sân & Lịch sử đặt sân):**
+  1. `[FE-018]` Xây dựng `bookingApi.js`
+  2. `[FE-019]` Xây dựng `BookingForm` & lịch trống theo ngày trên `/courts/:id`
+  3. `[FE-020]` Tích hợp luồng chuyển hướng Guest khi bấm Đặt sân
 
 ---
 
@@ -427,6 +427,11 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 | 2026-12-04 | `[FE-012]` | Xây dựng trang Hồ sơ cá nhân & Đổi mật khẩu (`/profile`): tải dữ liệu mới nhất qua `useFetch` + `authApi.getMe`, hiển thị thông tin tài khoản chỉ đọc (email, role, `StatusBadge` status, ngày tạo), form cập nhật `fullName`/`phone` (`PUT /users/me`, đồng bộ ngay `AuthContext` & `Navbar`) và form đổi mật khẩu (`PATCH /users/me/password`, validate `changePasswordSchema`, map lỗi BE vào Formik) | `frontend/src/pages/Profile.jsx`, `frontend/src/routes/AppRoutes.jsx`                                                                            | Hoàn tất Giai đoạn 1; pass `npm run lint` và `npm run build`      |
 | 2026-12-04 | `[FE-005]` | Thiết kế lại `frontend/mock/db.json` bám sát 100% schema 5 bảng mục 6.1 & dữ liệu mẫu mục 6.4: xóa bảng thừa `districts`, bổ sung `passwordHash` (BCrypt) và `updatedAt` cho `users`, bổ sung `city`/`createdAt`/`updatedAt` cho `facilities`, chuẩn hóa khóa ngoại kiểu chuỗi đồng bộ với `json-server`, loại bỏ các cột denormalized thừa khỏi `courts` và `bookings` | `frontend/mock/db.json`, `frontend/frontend_progress.md` | Khớp đúng 5 bảng (`users`, `court-types`, `facilities`, `courts`, `bookings`) trong tài liệu gốc |
 | 2026-12-04 | `[FE-005]` | Xây dựng `frontend/mock/server.js` (Node HTTP thuần đọc `mock/db.json`) mô phỏng đủ 34 endpoint REST API chuẩn Spring Boot (`/api/auth/*`, `/api/users/me*`, `/api/courts*`, `/api/facilities*`, `/api/bookings*`, `/api/owner/*`, `/api/admin/*`) kèm JWT giả, phân quyền, kiểm tra trùng giờ, tính `canCancel`, `PageResponse` và định dạng lỗi mục 7.3; cập nhật `npm run mock` & `eslint.config.js` | `frontend/mock/server.js`, `frontend/package.json`, `frontend/eslint.config.js`, `frontend/frontend_progress.md` | Mật khẩu demo cho tài khoản seed: `Password123` (chạy cổng 8080 hoặc `MOCK_PORT=8080`) |
+| 2026-12-04 | `[FE-013]` | Xây dựng `courtApi.js` với đủ 7 hàm API công khai (`getCourts`, `getCourtById`, `getCourtAvailability`, `getCourtTypes`, `getFacilities`, `getFacilityById`, `getDistricts`) dùng `axiosClient`, hỗ trợ `config` (`signal`) cho `useFetch`, tự lọc bỏ query param rỗng (giữ nguyên `0`) và chuẩn hóa `Date` sang `yyyy-MM-dd` cho `date` | `frontend/src/api/courtApi.js`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-04 | `[FE-014]` | Xây dựng component `CourtCard` hiển thị ảnh tỉ lệ 16:10 (kèm fallback khi thiếu/lỗi URL), tên sân, loại sân, cơ sở (có prop `showFacility`), quận/huyện, mặt sân, giá/giờ (`formatCurrency`), badge `StatusBadge` + cảnh báo rõ cho sân `MAINTENANCE` và nút dẫn tới `/courts/:id` | `frontend/src/components/CourtCard.jsx`, `frontend/src/index.css`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-04 | `[FE-015]` | Xây dựng Trang chủ / Danh sách sân (`/`): tích hợp `GET /courts`, `/court-types`, `/facilities/districts`, `/facilities` qua `useFetch`, tìm kiếm debounce + nút tìm, lọc loại sân/quận/cơ sở (tự lọc cơ sở theo quận)/khoảng giá min–max (có kiểm tra `min <= max`), sắp xếp tên & giá, đồng bộ URL query params + tự reset `page=0` khi đổi bộ lọc, nút "Xóa bộ lọc", grid responsive 1/2/3 cột (`CourtCard`), `PaginationBar` và đủ 4 trạng thái UX | `frontend/src/pages/Home.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-04 | `[FE-016]` | Xây dựng Trang chi tiết sân (`/courts/:id`) — phần thông tin sân & cơ sở: gọi `GET /courts/{id}` qua `useFetch`, hiển thị breadcrumb, ảnh lớn 16:9 kèm fallback, tên/loại sân/mặt sân/giá/mô tả/`StatusBadge`, banner cảnh báo khi sân `MAINTENANCE` hoặc cơ sở `INACTIVE`, card thông tin cơ sở có liên kết `/facilities/:id` & SĐT `tel:`, khung chờ cho `BookingForm` (`[FE-019]`), xử lý đầy đủ loading, 404 và lỗi mạng | `frontend/src/pages/CourtDetail.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/src/index.css`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-04 | `[FE-017]` | Xây dựng Trang chi tiết cơ sở (`/facilities/:id`): gọi `GET /facilities/{id}` qua `useFetch`, hiển thị breadcrumb, card thông tin cơ sở (ảnh kèm fallback, tên, `StatusBadge`, địa chỉ, SĐT `tel:`, giờ mở cửa, mô tả) và grid 1/2/3 cột các `CourtCard` trực thuộc (`showFacility={false}`), xử lý đầy đủ loading, 404, lỗi mạng và trạng thái chưa có sân | `frontend/src/pages/FacilityDetail.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 2; pass `npm run lint` và `npm run build` |
 
 ---
 

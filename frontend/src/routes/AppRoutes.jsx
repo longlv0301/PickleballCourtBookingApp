@@ -3,7 +3,10 @@ import { Container } from 'react-bootstrap'
 import { Route, Routes, useNavigate } from 'react-router-dom'
 import { registerAuthHandlers } from '../api/axiosClient.js'
 import Layout from '../components/Layout.jsx'
+import CourtDetail from '../pages/CourtDetail.jsx'
+import FacilityDetail from '../pages/FacilityDetail.jsx'
 import Forbidden from '../pages/Forbidden.jsx'
+import Home from '../pages/Home.jsx'
 import Login from '../pages/Login.jsx'
 import NotFound from '../pages/NotFound.jsx'
 import Profile from '../pages/Profile.jsx'
@@ -35,9 +38,9 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         {/* Tuyến công khai */}
-        <Route path="/" element={<RoutePlaceholder title="Trang chủ — Danh sách sân Pickleball" />} />
-        <Route path="/courts/:id" element={<RoutePlaceholder title="Chi tiết sân & Đặt sân" />} />
-        <Route path="/facilities/:id" element={<RoutePlaceholder title="Chi tiết cơ sở" />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/courts/:id" element={<CourtDetail />} />
+        <Route path="/facilities/:id" element={<FacilityDetail />} />
 
         {/* Tuyến chỉ dành cho Guest (chưa đăng nhập) */}
         <Route element={<GuestOnlyRoute />}>

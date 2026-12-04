@@ -39,3 +39,31 @@ body {
     border-top: 0 !important;
   }
 }
+
+.court-card {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.court-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+}
+
+.court-card-maintenance {
+  border: 1px solid rgba(255, 193, 7, 0.65) !important;
+}
+
+.court-card-media {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+
+.court-detail-media {
+  aspect-ratio: 16 / 9;
+  max-height: 420px;
+  overflow: hidden;
+}
+
+.court-card-fallback {
+  background: linear-gradient(135deg, #eef2f7 0%, #dde5f0 100%);
+}
