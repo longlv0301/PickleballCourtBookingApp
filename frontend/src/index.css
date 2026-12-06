@@ -67,3 +67,133 @@ body {
 .court-card-fallback {
   background: linear-gradient(135deg, #eef2f7 0%, #dde5f0 100%);
 }
+
+/* BookingForm — lưới khung giờ theo ngày */
+.booking-slot-legend {
+  font-size: 0.75rem;
+  color: #6c757d;
+}
+
+.booking-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.booking-legend-available {
+  background-color: #ffffff;
+  border-color: #ced4da;
+}
+
+.booking-legend-selected {
+  background-color: #0d6efd;
+  border-color: #0d6efd;
+}
+
+.booking-legend-pending {
+  background-color: #fff3cd;
+  border-color: #ffc107;
+}
+
+.booking-legend-approved {
+  background-color: #d1e7dd;
+  border-color: #198754;
+}
+
+.booking-legend-past {
+  background-color: #e9ecef;
+  border-color: #dee2e6;
+}
+
+.booking-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+@media (max-width: 420px) {
+  .booking-slot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.booking-slot-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid #dee2e6;
+  background-color: #ffffff;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.booking-slot-time {
+  font-weight: 600;
+}
+
+.booking-slot-status {
+  font-size: 0.675rem;
+  opacity: 0.85;
+}
+
+.booking-slot-available {
+  color: #212529;
+  cursor: pointer;
+}
+
+.booking-slot-available:hover:not(:disabled) {
+  border-color: #0d6efd;
+  background-color: #f1f5ff;
+  color: #0d6efd;
+}
+
+.booking-slot-selected {
+  background-color: #0d6efd;
+  border-color: #0d6efd;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.booking-slot-pending {
+  background-color: #fff3cd;
+  border-color: #ffda6a;
+  color: #664d03;
+  cursor: not-allowed;
+}
+
+.booking-slot-approved {
+  background-color: #d1e7dd;
+  border-color: #a3cfbb;
+  color: #0a3622;
+  cursor: not-allowed;
+}
+
+.booking-slot-past {
+  background-color: #f1f3f5;
+  border-color: #e9ecef;
+  color: #adb5bd;
+  cursor: not-allowed;
+}
+
+.booking-slot-past .booking-slot-time {
+  text-decoration: line-through;
+}
+
+.spin-icon {
+  animation: spin-keyframes 0.8s linear infinite;
+}
+
+@keyframes spin-keyframes {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -87,6 +87,13 @@ export function Login() {
               </p>
             </div>
 
+            {location.state?.bookingDraft && (
+              <Alert variant="info" className="small py-2 px-3">
+                Vui lòng đăng nhập để tiếp tục đặt sân. Lựa chọn ngày và khung giờ của bạn sẽ được
+                tự động khôi phục.
+              </Alert>
+            )}
+
             {submitError && (
               <Alert variant="danger" dismissible onClose={() => setSubmitError('')}>
                 {submitError}

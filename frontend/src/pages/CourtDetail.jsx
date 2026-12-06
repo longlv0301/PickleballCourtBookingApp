@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import courtApi from '../api/courtApi.js'
+import BookingForm from '../components/BookingForm.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import Loading from '../components/Loading.jsx'
@@ -321,7 +322,7 @@ export function CourtDetail() {
           )}
         </Col>
 
-        {/* Cột phải: Khung đặt sân (sẽ tích hợp BookingForm ở [FE-019]) */}
+        {/* Cột phải: Lịch trống theo ngày & Form đặt sân */}
         <Col lg={5}>
           <Card className="border-0 shadow-sm">
             <Card.Body className="p-4">
@@ -351,15 +352,7 @@ export function CourtDetail() {
                 </div>
               </div>
 
-              {isNotBookable ? (
-                <Alert variant="secondary" className="mb-0 small">
-                  Chức năng đặt sân tạm khóa do sân đang bảo trì hoặc cơ sở ngừng hoạt động.
-                </Alert>
-              ) : (
-                <Alert variant="info" className="mb-0 small">
-                  Lịch trống theo ngày và form đặt sân sẽ được tích hợp tại đây ở bước tiếp theo.
-                </Alert>
-              )}
+              <BookingForm court={court} onCourtStatusChanged={refetch} />
             </Card.Body>
           </Card>
         </Col>

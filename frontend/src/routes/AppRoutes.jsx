@@ -8,6 +8,7 @@ import FacilityDetail from '../pages/FacilityDetail.jsx'
 import Forbidden from '../pages/Forbidden.jsx'
 import Home from '../pages/Home.jsx'
 import Login from '../pages/Login.jsx'
+import MyBookings from '../pages/MyBookings.jsx'
 import NotFound from '../pages/NotFound.jsx'
 import Profile from '../pages/Profile.jsx'
 import Register from '../pages/Register.jsx'
@@ -51,7 +52,7 @@ export function AppRoutes() {
         {/* Tuyến yêu cầu đăng nhập (USER, OWNER, ADMIN) */}
         <Route element={<ProtectedRoute />}>
           <Route path="/profile" element={<Profile />} />
-          <Route path="/my-bookings" element={<RoutePlaceholder title="Lịch sử đặt sân của tôi" />} />
+          <Route path="/my-bookings" element={<MyBookings />} />
           <Route path="/403" element={<Forbidden />} />
         </Route>
 
