@@ -1,0 +1,1547 @@
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+const DB_PATH = path.join(__dirname, 'db.json')
+
+const DEFAULT_DISTRICTS = [
+  'Quận 1',
+  'Quận 3',
+  'Quận 4',
+  'Quận 5',
+  'Quận 7',
+  'Quận 10',
+  'Quận Bình Thạnh',
+  'Quận Phú Nhuận',
+  'Quận Tân Bình',
+  'Thành phố Thủ Đức',
+]
+
+const SEED_DEMO_PASSWORDS = new Set(['Password123', 'Secret123'])
+const JWT_SECRET = 'pickleball-mock-jwt-secret-2026'
+const TOKEN_TTL_SECONDS = 24 * 60 * 60
+const ALLOWED_SORTS = new Set(['price', 'name', 'bookingDate'])
+
+function parsePort() {
+  const portArgIndex = process.argv.indexOf('--port')
+  if (portArgIndex !== -1 && process.argv[portArgIndex + 1]) {
+    const parsed = Number(process.argv[portArgIndex + 1])
+    if (Number.isInteger(parsed) && parsed > 0) return parsed
+  }
+  if (process.env.MOCK_PORT) {
+    const parsed = Number(process.env.MOCK_PORT)
+    if (Number.isInteger(parsed) && parsed > 0) return parsed
+  }
+  return 8080
+}
+
+function readDb() {
+  const raw = fs.readFileSync(DB_PATH, 'utf8')
+  return JSON.parse(raw)
+}
+
+function writeDb(db) {
+  fs.writeFileSync(DB_PATH, `${JSON.stringify(db, null, 2)}\n`, 'utf8')
+}
+
+function nowIso() {
+  return new Date().toISOString()
+}
+
+function nextId(collection) {
+  const maxId = collection.reduce((max, item) => {
+    const num = Number(item.id)
+    return Number.isFinite(num) && num > max ? num : max
+  }, 0)
+  return String(maxId + 1)
+}
+
+function hashPassword(plainPassword) {
+  const digest = crypto.createHash('sha256').update(String(plainPassword)).digest('hex')
+  return `$mock$sha256$${digest}`
+}
+
+function verifyPassword(plainPassword, storedHash) {
+  if (!storedHash || typeof plainPassword !== 'string') return false
+  if (storedHash.startsWith('$mock$sha256$')) {
+    return hashPassword(plainPassword) === storedHash
+  }
+  if (storedHash.startsWith('$2a$') || storedHash.startsWith('$2b$')) {
+    return SEED_DEMO_PASSWORDS.has(plainPassword)
+  }
+  return false
+}
+
+function base64UrlEncode(input) {
+  return Buffer.from(input)
+    .toString('base64')
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
+}
+
+function base64UrlDecode(input) {
+  const normalized = input.replaceAll('-', '+').replaceAll('_', '/')
+  const padLen = (4 - (normalized.length % 4)) % 4
+  return Buffer.from(normalized + '='.repeat(padLen), 'base64').toString('utf8')
+}
+
+function signToken(user) {
+  const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const payload = base64UrlEncode(
+    JSON.stringify({
+      sub: String(user.id),
+      email: user.email,
+      role: user.role,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
+    }),
+  )
+  const signature = crypto
+    .createHmac('sha256', JWT_SECRET)
+    .update(`${header}.${payload}`)
+    .digest('base64url')
+  return `${header}.${payload}.${signature}`
+}
+
+function verifyToken(token) {
+  if (!token || typeof token !== 'string') return null
+  const parts = token.split('.')
+  if (parts.length !== 3) return null
+  const [header, payload, signature] = parts
+  const expected = crypto
+    .createHmac('sha256', JWT_SECRET)
+    .update(`${header}.${payload}`)
+    .digest('base64url')
+  if (signature !== expected) return null
+
+  try {
+    const decoded = JSON.parse(base64UrlDecode(payload))
+    if (!decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) return null
+    return decoded
+  } catch {
+    return null
+  }
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  })
+  if (status === 204) {
+    res.end()
+    return
+  }
+  res.end(JSON.stringify(data))
+}
+
+function sendError(res, status, code, message, errors = []) {
+  sendJson(res, status, { status, code, message, errors })
+}
+
+async function readBody(req) {
+  const chunks = []
+  for await (const chunk of req) {
+    chunks.push(chunk)
+  }
+  const text = Buffer.concat(chunks).toString('utf8').trim()
+  if (!text) return {}
+  return JSON.parse(text)
+}
+
+function sanitizeUser(user) {
+  return {
+    id: Number(user.id),
+    fullName: user.fullName,
+    email: user.email,
+    phone: user.phone ?? '',
+    role: user.role,
+    status: user.status,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  }
+}
+
+function toFacilityDto(facility) {
+  return {
+    id: Number(facility.id),
+    ownerId: Number(facility.ownerId),
+    name: facility.name,
+    address: facility.address,
+    district: facility.district,
+    city: facility.city ?? '',
+    phone: facility.phone ?? '',
+    description: facility.description ?? '',
+    imageUrl: facility.imageUrl ?? '',
+    status: facility.status,
+    createdAt: facility.createdAt,
+    updatedAt: facility.updatedAt,
+  }
+}
+
+function toCourtDto(court, db) {
+  const facility = db.facilities.find((f) => String(f.id) === String(court.facilityId))
+  const courtType = db['court-types'].find((t) => String(t.id) === String(court.courtTypeId))
+  return {
+    id: Number(court.id),
+    facilityId: Number(court.facilityId),
+    courtTypeId: Number(court.courtTypeId),
+    name: court.name,
+    type: courtType ? courtType.name : '',
+    surface: court.surface ?? '',
+    description: court.description ?? '',
+    pricePerHour: Number(court.pricePerHour),
+    imageUrl: court.imageUrl ?? '',
+    status: court.status,
+    createdAt: court.createdAt,
+    updatedAt: court.updatedAt,
+    facility: facility
+      ? {
+          id: Number(facility.id),
+          name: facility.name,
+          address: facility.address,
+          district: facility.district,
+          city: facility.city ?? '',
+          phone: facility.phone ?? '',
+          status: facility.status,
+        }
+      : null,
+  }
+}
+
+function parseBookingStartDateTime(bookingDate, startTime) {
+  return new Date(`${bookingDate}T${startTime}:00+07:00`)
+}
+
+function isBookingUpcoming(booking) {
+  return parseBookingStartDateTime(booking.bookingDate, booking.startTime).getTime() > Date.now()
+}
+
+function computeCanCancel(booking) {
+  return (booking.status === 'PENDING' || booking.status === 'APPROVED') && isBookingUpcoming(booking)
+}
+
+function toBookingDto(booking, db, { includeUserContact = false } = {}) {
+  const court = db.courts.find((c) => String(c.id) === String(booking.courtId))
+  const facility = court
+    ? db.facilities.find((f) => String(f.id) === String(court.facilityId))
+    : null
+  const user = db.users.find((u) => String(u.id) === String(booking.userId))
+
+  const dto = {
+    id: Number(booking.id),
+    courtId: Number(booking.courtId),
+    courtName: court ? court.name : '',
+    facilityId: facility ? Number(facility.id) : null,
+    facilityName: facility ? facility.name : '',
+    address: facility ? facility.address : '',
+    bookingDate: booking.bookingDate,
+    startTime: booking.startTime,
+    endTime: booking.endTime,
+    totalPrice: Number(booking.totalPrice),
+    status: booking.status,
+    note: booking.note ?? null,
+    decisionNote: booking.decisionNote ?? null,
+    canCancel: computeCanCancel(booking),
+    createdAt: booking.createdAt,
+    updatedAt: booking.updatedAt,
+  }
+
+  if (includeUserContact) {
+    dto.userFullName = user ? user.fullName : ''
+    dto.userPhone = user ? user.phone ?? '' : ''
+  }
+
+  return dto
+}
+
+function paginate(items, searchParams, defaultSize = 10) {
+  const pageRaw = Number(searchParams.get('page') ?? 0)
+  const sizeRaw = Number(searchParams.get('size') ?? defaultSize)
+  const page = Number.isInteger(pageRaw) && pageRaw >= 0 ? pageRaw : 0
+  const size =
+    Number.isInteger(sizeRaw) && sizeRaw >= 1 ? Math.min(sizeRaw, 50) : defaultSize
+  const totalElements = items.length
+  const totalPages = totalElements === 0 ? 0 : Math.ceil(totalElements / size)
+  const start = page * size
+  const content = items.slice(start, start + size)
+  return { content, page, size, totalElements, totalPages }
+}
+
+function parseSort(searchParams, defaultField, defaultDir = 'desc') {
+  const raw = searchParams.get('sort')
+  if (!raw) return { field: defaultField, dir: defaultDir, valid: true }
+  const [field, dirRaw = 'asc'] = raw.split(',')
+  const dir = dirRaw.toLowerCase()
+  if (!ALLOWED_SORTS.has(field) || (dir !== 'asc' && dir !== 'desc')) {
+    return { valid: false }
+  }
+  return { field, dir, valid: true }
+}
+
+function validateDateRange(fromDate, toDate) {
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/
+  if (fromDate && !dateRegex.test(fromDate)) {
+    return { field: 'fromDate', message: 'Ngày bắt đầu phải có định dạng yyyy-MM-dd' }
+  }
+  if (toDate && !dateRegex.test(toDate)) {
+    return { field: 'toDate', message: 'Ngày kết thúc phải có định dạng yyyy-MM-dd' }
+  }
+  if (fromDate && toDate) {
+    const start = new Date(`${fromDate}T00:00:00Z`)
+    const end = new Date(`${toDate}T00:00:00Z`)
+    if (start > end) {
+      return { field: 'fromDate', message: 'Ngày bắt đầu không được sau ngày kết thúc' }
+    }
+    const diffDays = (end - start) / (1000 * 60 * 60 * 24)
+    if (diffDays > 366) {
+      return { field: 'toDate', message: 'Khoảng ngày lọc tối đa là 366 ngày' }
+    }
+  }
+  return null
+}
+
+function parseHour(timeStr) {
+  if (typeof timeStr !== 'string' || !/^\d{2}:00$/.test(timeStr)) return null
+  const hour = Number(timeStr.slice(0, 2))
+  return Number.isInteger(hour) ? hour : null
+}
+
+function authenticate(req, res, db, allowedRoles = null) {
+  const authHeader = req.headers.authorization || ''
+  if (!authHeader.startsWith('Bearer ')) {
+    sendError(res, 401, 'TOKEN_INVALID', 'Thiếu hoặc sai token xác thực')
+    return null
+  }
+
+  const decoded = verifyToken(authHeader.slice(7).trim())
+  if (!decoded) {
+    sendError(res, 401, 'TOKEN_INVALID', 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn')
+    return null
+  }
+
+  const user = db.users.find((u) => String(u.id) === String(decoded.sub))
+  if (!user) {
+    sendError(res, 401, 'TOKEN_INVALID', 'Tài khoản không tồn tại')
+    return null
+  }
+
+  if (user.status === 'LOCKED') {
+    sendError(res, 403, 'ACCOUNT_LOCKED', 'Tài khoản của bạn đã bị khóa')
+    return null
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    sendError(res, 403, 'ROLE_FORBIDDEN', 'Bạn không có quyền truy cập chức năng này')
+    return null
+  }
+
+  return user
+}
+
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase()
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
+function matchRoute(pathname, pattern) {
+  const pathParts = pathname.split('/').filter(Boolean)
+  const patternParts = pattern.split('/').filter(Boolean)
+  if (pathParts.length !== patternParts.length) return null
+  const params = {}
+  for (let i = 0; i < patternParts.length; i += 1) {
+    if (patternParts[i].startsWith(':')) {
+      params[patternParts[i].slice(1)] = decodeURIComponent(pathParts[i])
+    } else if (patternParts[i] !== pathParts[i]) {
+      return null
+    }
+  }
+  return params
+}
+
+async function handleRequest(req, res) {
+  if (req.method === 'OPTIONS') {
+    sendJson(res, 204, null)
+    return
+  }
+
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
+  const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/'
+  const searchParams = parsedUrl.searchParams
+  const method = req.method.toUpperCase()
+  const db = readDb()
+
+  try {
+    // 1. POST /api/auth/register
+    if (method === 'POST' && pathname === '/api/auth/register') {
+      const body = await readBody(req)
+      const fullName = String(body.fullName || '').trim()
+      const email = normalizeEmail(body.email)
+      const phone = String(body.phone || '').trim()
+      const password = String(body.password || '')
+
+      const errors = []
+      if (!fullName) errors.push({ field: 'fullName', message: 'Họ tên không được để trống' })
+      if (!email || !isValidEmail(email)) {
+        errors.push({ field: 'email', message: 'Email không hợp lệ' })
+      }
+      if (password.length < 8) {
+        errors.push({ field: 'password', message: 'Mật khẩu phải có ít nhất 8 ký tự' })
+      }
+      if (errors.length > 0) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Dữ liệu đăng ký không hợp lệ', errors)
+        return
+      }
+
+      if (db.users.some((u) => u.email.toLowerCase() === email)) {
+        sendError(res, 409, 'EMAIL_EXISTS', 'Email đã được sử dụng', [
+          { field: 'email', message: 'Email đã tồn tại trong hệ thống' },
+        ])
+        return
+      }
+
+      const timestamp = nowIso()
+      const newUser = {
+        id: nextId(db.users),
+        fullName,
+        email,
+        passwordHash: hashPassword(password),
+        phone,
+        role: 'USER',
+        status: 'ACTIVE',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      db.users.push(newUser)
+      writeDb(db)
+      sendJson(res, 201, sanitizeUser(newUser))
+      return
+    }
+
+    // 2. POST /api/auth/login
+    if (method === 'POST' && pathname === '/api/auth/login') {
+      const body = await readBody(req)
+      const email = normalizeEmail(body.email)
+      const password = String(body.password || '')
+
+      const user = db.users.find((u) => u.email.toLowerCase() === email)
+      if (!user || !verifyPassword(password, user.passwordHash)) {
+        sendError(res, 401, 'BAD_CREDENTIALS', 'Email hoặc mật khẩu không chính xác')
+        return
+      }
+
+      if (user.status === 'LOCKED') {
+        sendError(res, 403, 'ACCOUNT_LOCKED', 'Tài khoản của bạn đã bị khóa')
+        return
+      }
+
+      const accessToken = signToken(user)
+      sendJson(res, 200, {
+        accessToken,
+        tokenType: 'Bearer',
+        user: sanitizeUser(user),
+      })
+      return
+    }
+
+    // 3. GET /api/users/me
+    if (method === 'GET' && pathname === '/api/users/me') {
+      const user = authenticate(req, res, db)
+      if (!user) return
+      sendJson(res, 200, sanitizeUser(user))
+      return
+    }
+
+    // 4. PUT /api/users/me
+    if (method === 'PUT' && pathname === '/api/users/me') {
+      const user = authenticate(req, res, db)
+      if (!user) return
+      const body = await readBody(req)
+      const fullName = String(body.fullName || '').trim()
+      const phone = String(body.phone || '').trim()
+
+      if (!fullName) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Họ tên không được để trống', [
+          { field: 'fullName', message: 'Họ tên không được để trống' },
+        ])
+        return
+      }
+
+      user.fullName = fullName
+      user.phone = phone
+      user.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 200, sanitizeUser(user))
+      return
+    }
+
+    // 5. PATCH /api/users/me/password
+    if (method === 'PATCH' && pathname === '/api/users/me/password') {
+      const user = authenticate(req, res, db)
+      if (!user) return
+      const body = await readBody(req)
+      const oldPassword = String(body.oldPassword || '')
+      const newPassword = String(body.newPassword || '')
+
+      const errors = []
+      if (!oldPassword) {
+        errors.push({ field: 'oldPassword', message: 'Vui lòng nhập mật khẩu hiện tại' })
+      } else if (!verifyPassword(oldPassword, user.passwordHash)) {
+        errors.push({ field: 'oldPassword', message: 'Mật khẩu hiện tại không chính xác' })
+      }
+      if (newPassword.length < 8) {
+        errors.push({ field: 'newPassword', message: 'Mật khẩu mới phải có ít nhất 8 ký tự' })
+      }
+
+      if (errors.length > 0) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Đổi mật khẩu thất bại', errors)
+        return
+      }
+
+      user.passwordHash = hashPassword(newPassword)
+      user.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 204, null)
+      return
+    }
+
+    // 6. GET /api/court-types
+    if (method === 'GET' && pathname === '/api/court-types') {
+      const types = db['court-types'].map((t) => ({
+        id: Number(t.id),
+        name: t.name,
+        description: t.description ?? '',
+      }))
+      sendJson(res, 200, types)
+      return
+    }
+
+    // 7. GET /api/facilities/districts
+    if (method === 'GET' && pathname === '/api/facilities/districts') {
+      const districtSet = new Set(DEFAULT_DISTRICTS)
+      for (const facility of db.facilities) {
+        if (facility.district) districtSet.add(facility.district)
+      }
+      sendJson(res, 200, Array.from(districtSet))
+      return
+    }
+
+    // 8. GET /api/facilities
+    if (method === 'GET' && pathname === '/api/facilities') {
+      const keyword = (searchParams.get('keyword') || '').trim().toLowerCase()
+      const district = (searchParams.get('district') || '').trim()
+
+      const filtered = db.facilities
+        .filter((f) => f.status === 'ACTIVE')
+        .filter((f) => !district || f.district === district)
+        .filter(
+          (f) =>
+            !keyword ||
+            f.name.toLowerCase().includes(keyword) ||
+            f.address.toLowerCase().includes(keyword),
+        )
+        .map(toFacilityDto)
+
+      sendJson(res, 200, paginate(filtered, searchParams, 10))
+      return
+    }
+
+    // 9. GET /api/facilities/:id
+    let params = matchRoute(pathname, '/api/facilities/:id')
+    if (method === 'GET' && params) {
+      const facility = db.facilities.find(
+        (f) => String(f.id) === String(params.id) && f.status === 'ACTIVE',
+      )
+      if (!facility) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy cơ sở')
+        return
+      }
+      const courts = db.courts
+        .filter((c) => String(c.facilityId) === String(facility.id))
+        .map((c) => toCourtDto(c, db))
+      sendJson(res, 200, { ...toFacilityDto(facility), courts })
+      return
+    }
+
+    // 10. GET /api/courts
+    if (method === 'GET' && pathname === '/api/courts') {
+      const sort = parseSort(searchParams, 'name', 'asc')
+      if (!sort.valid) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Tham số sort không hợp lệ')
+        return
+      }
+
+      const keyword = (searchParams.get('keyword') || '').trim().toLowerCase()
+      const typeId = searchParams.get('typeId')
+      const facilityId = searchParams.get('facilityId')
+      const district = (searchParams.get('district') || '').trim()
+      const minPrice = searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : null
+      const maxPrice = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : null
+
+      const activeFacilityIds = new Set(
+        db.facilities.filter((f) => f.status === 'ACTIVE').map((f) => String(f.id)),
+      )
+
+      let list = db.courts
+        .filter((c) => activeFacilityIds.has(String(c.facilityId)))
+        .map((c) => toCourtDto(c, db))
+
+      if (keyword) {
+        list = list.filter(
+          (c) =>
+            c.name.toLowerCase().includes(keyword) ||
+            (c.facility?.name || '').toLowerCase().includes(keyword) ||
+            (c.facility?.address || '').toLowerCase().includes(keyword),
+        )
+      }
+      if (typeId) list = list.filter((c) => String(c.courtTypeId) === String(typeId))
+      if (facilityId) list = list.filter((c) => String(c.facilityId) === String(facilityId))
+      if (district) list = list.filter((c) => c.facility?.district === district)
+      if (Number.isFinite(minPrice)) list = list.filter((c) => c.pricePerHour >= minPrice)
+      if (Number.isFinite(maxPrice)) list = list.filter((c) => c.pricePerHour <= maxPrice)
+
+      list.sort((a, b) => {
+        const factor = sort.dir === 'asc' ? 1 : -1
+        if (sort.field === 'price') return (a.pricePerHour - b.pricePerHour) * factor
+        return a.name.localeCompare(b.name, 'vi') * factor
+      })
+
+      sendJson(res, 200, paginate(list, searchParams, 9))
+      return
+    }
+
+    // 11. GET /api/courts/:id/availability
+    params = matchRoute(pathname, '/api/courts/:id/availability')
+    if (method === 'GET' && params) {
+      const date = (searchParams.get('date') || '').trim()
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Ngày kiểm tra lịch trống không hợp lệ', [
+          { field: 'date', message: 'Định dạng ngày phải là yyyy-MM-dd' },
+        ])
+        return
+      }
+      const court = db.courts.find((c) => String(c.id) === String(params.id))
+      if (!court) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy sân')
+        return
+      }
+      const slots = db.bookings
+        .filter(
+          (b) =>
+            String(b.courtId) === String(court.id) &&
+            b.bookingDate === date &&
+            (b.status === 'PENDING' || b.status === 'APPROVED'),
+        )
+        .sort((a, b) => a.startTime.localeCompare(b.startTime))
+        .map((b) => ({
+          startTime: b.startTime,
+          endTime: b.endTime,
+          status: b.status,
+        }))
+
+      sendJson(res, 200, { courtId: Number(court.id), date, slots })
+      return
+    }
+
+    // 12. GET /api/courts/:id
+    params = matchRoute(pathname, '/api/courts/:id')
+    if (method === 'GET' && params) {
+      const court = db.courts.find((c) => String(c.id) === String(params.id))
+      if (!court) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy sân')
+        return
+      }
+      const facility = db.facilities.find((f) => String(f.id) === String(court.facilityId))
+      if (!facility || facility.status !== 'ACTIVE') {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy sân')
+        return
+      }
+      sendJson(res, 200, toCourtDto(court, db))
+      return
+    }
+
+    // 13. POST /api/bookings
+    if (method === 'POST' && pathname === '/api/bookings') {
+      const user = authenticate(req, res, db, ['USER', 'OWNER', 'ADMIN'])
+      if (!user) return
+      const body = await readBody(req)
+
+      const courtId = String(body.courtId || '')
+      const bookingDate = String(body.bookingDate || '').trim()
+      const startTime = String(body.startTime || '').trim()
+      const endTime = String(body.endTime || '').trim()
+      const note = body.note ? String(body.note).trim() : null
+
+      const errors = []
+      const startHour = parseHour(startTime)
+      const endHour = parseHour(endTime)
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(bookingDate)) {
+        errors.push({ field: 'bookingDate', message: 'Ngày đặt sân không hợp lệ' })
+      }
+      if (startHour === null || startHour < 6 || startHour > 21) {
+        errors.push({ field: 'startTime', message: 'Giờ bắt đầu phải từ 06:00 đến 21:00 (bước 1 giờ)' })
+      }
+      if (endHour === null || endHour < 7 || endHour > 22) {
+        errors.push({ field: 'endTime', message: 'Giờ kết thúc phải từ 07:00 đến 22:00 (bước 1 giờ)' })
+      }
+      if (startHour !== null && endHour !== null) {
+        const duration = endHour - startHour
+        if (duration <= 0) {
+          errors.push({ field: 'endTime', message: 'Giờ kết thúc phải sau giờ bắt đầu' })
+        } else if (duration < 1 || duration > 3) {
+          errors.push({ field: 'endTime', message: 'Thời lượng đặt sân phải từ 1 đến 3 giờ' })
+        }
+      }
+      if (note && note.length > 255) {
+        errors.push({ field: 'note', message: 'Ghi chú tối đa 255 ký tự' })
+      }
+      if (
+        errors.length === 0 &&
+        parseBookingStartDateTime(bookingDate, startTime).getTime() <= Date.now()
+      ) {
+        errors.push({ field: 'startTime', message: 'Không thể đặt khung giờ trong quá khứ' })
+      }
+
+      if (errors.length > 0) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Thông tin đặt sân không hợp lệ', errors)
+        return
+      }
+
+      const court = db.courts.find((c) => String(c.id) === courtId)
+      if (!court) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy sân')
+        return
+      }
+      const facility = db.facilities.find((f) => String(f.id) === String(court.facilityId))
+      if (!facility || facility.status !== 'ACTIVE' || court.status !== 'ACTIVE') {
+        sendError(res, 409, 'COURT_NOT_BOOKABLE', 'Sân đang bảo trì hoặc cơ sở đã ngừng hoạt động')
+        return
+      }
+
+      if (String(facility.ownerId) === String(user.id)) {
+        sendError(res, 403, 'ROLE_FORBIDDEN', 'Chủ sân không thể tự đặt sân thuộc cơ sở của mình')
+        return
+      }
+
+      const pendingCount = db.bookings.filter(
+        (b) => String(b.userId) === String(user.id) && b.status === 'PENDING',
+      ).length
+      if (pendingCount >= 5) {
+        sendError(res, 409, 'TOO_MANY_PENDING', 'Bạn đang có tối đa 5 booking chờ duyệt')
+        return
+      }
+
+      const hasOverlap = db.bookings.some(
+        (b) =>
+          String(b.courtId) === String(court.id) &&
+          b.bookingDate === bookingDate &&
+          (b.status === 'PENDING' || b.status === 'APPROVED') &&
+          startTime < b.endTime &&
+          endTime > b.startTime,
+      )
+      if (hasOverlap) {
+        sendError(res, 409, 'BOOKING_OVERLAP', 'Khung giờ bạn chọn đã có người đặt')
+        return
+      }
+
+      const duration = endHour - startHour
+      const timestamp = nowIso()
+      const newBooking = {
+        id: nextId(db.bookings),
+        userId: String(user.id),
+        courtId: String(court.id),
+        bookingDate,
+        startTime,
+        endTime,
+        totalPrice: duration * Number(court.pricePerHour),
+        status: 'PENDING',
+        note,
+        decisionNote: null,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+
+      db.bookings.push(newBooking)
+      writeDb(db)
+      sendJson(res, 201, toBookingDto(newBooking, db))
+      return
+    }
+
+    // 14. GET /api/bookings/me
+    if (method === 'GET' && pathname === '/api/bookings/me') {
+      const user = authenticate(req, res, db, ['USER', 'OWNER', 'ADMIN'])
+      if (!user) return
+
+      const fromDate = searchParams.get('fromDate') || ''
+      const toDate = searchParams.get('toDate') || ''
+      const dateErr = validateDateRange(fromDate, toDate)
+      if (dateErr) {
+        sendError(res, 400, 'VALIDATION_FAILED', dateErr.message, [dateErr])
+        return
+      }
+
+      const sort = parseSort(searchParams, 'bookingDate', 'desc')
+      if (!sort.valid) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Tham số sort không hợp lệ')
+        return
+      }
+
+      const status = (searchParams.get('status') || '').trim()
+      let list = db.bookings.filter((b) => String(b.userId) === String(user.id))
+      if (status) list = list.filter((b) => b.status === status)
+      if (fromDate) list = list.filter((b) => b.bookingDate >= fromDate)
+      if (toDate) list = list.filter((b) => b.bookingDate <= toDate)
+
+      list.sort((a, b) => {
+        const cmp = `${a.bookingDate}T${a.startTime}`.localeCompare(`${b.bookingDate}T${b.startTime}`)
+        return sort.dir === 'asc' ? cmp : -cmp
+      })
+
+      sendJson(
+        res,
+        200,
+        paginate(
+          list.map((b) => toBookingDto(b, db)),
+          searchParams,
+          10,
+        ),
+      )
+      return
+    }
+
+    // 15. PATCH /api/bookings/:id/cancel
+    params = matchRoute(pathname, '/api/bookings/:id/cancel')
+    if (method === 'PATCH' && params) {
+      const user = authenticate(req, res, db, ['USER', 'OWNER', 'ADMIN'])
+      if (!user) return
+      const booking = db.bookings.find((b) => String(b.id) === String(params.id))
+      if (!booking) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy booking')
+        return
+      }
+      if (String(booking.userId) !== String(user.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Bạn không có quyền hủy booking này')
+        return
+      }
+      if (!computeCanCancel(booking)) {
+        sendError(
+          res,
+          409,
+          'INVALID_BOOKING_STATE',
+          'Booking không thể hủy do đã qua giờ hoặc không ở trạng thái hợp lệ',
+        )
+        return
+      }
+
+      booking.status = 'CANCELLED'
+      booking.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 200, toBookingDto(booking, db))
+      return
+    }
+
+    // 16. GET /api/bookings/:id
+    params = matchRoute(pathname, '/api/bookings/:id')
+    if (method === 'GET' && params) {
+      const user = authenticate(req, res, db, ['USER', 'OWNER', 'ADMIN'])
+      if (!user) return
+      const booking = db.bookings.find((b) => String(b.id) === String(params.id))
+      if (!booking) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy booking')
+        return
+      }
+      if (String(booking.userId) !== String(user.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Bạn không có quyền xem booking này')
+        return
+      }
+      sendJson(res, 200, toBookingDto(booking, db))
+      return
+    }
+
+    // 17-21. OWNER FACILITIES
+    if (method === 'GET' && pathname === '/api/owner/facilities') {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const list = db.facilities
+        .filter((f) => String(f.ownerId) === String(owner.id))
+        .map(toFacilityDto)
+      sendJson(res, 200, paginate(list, searchParams, 10))
+      return
+    }
+
+    if (method === 'POST' && pathname === '/api/owner/facilities') {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const body = await readBody(req)
+      const name = String(body.name || '').trim()
+      const address = String(body.address || '').trim()
+      const district = String(body.district || '').trim()
+
+      const errors = []
+      if (!name) errors.push({ field: 'name', message: 'Tên cơ sở không được để trống' })
+      if (!address) errors.push({ field: 'address', message: 'Địa chỉ không được để trống' })
+      if (!district) errors.push({ field: 'district', message: 'Quận/huyện không được để trống' })
+      if (errors.length > 0) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Thông tin cơ sở không hợp lệ', errors)
+        return
+      }
+
+      const timestamp = nowIso()
+      const facility = {
+        id: nextId(db.facilities),
+        ownerId: String(owner.id),
+        name,
+        address,
+        district,
+        city: String(body.city || 'TP. Hồ Chí Minh').trim(),
+        phone: String(body.phone || '').trim(),
+        description: String(body.description || '').trim(),
+        imageUrl: String(body.imageUrl || '').trim(),
+        status: body.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      db.facilities.push(facility)
+      writeDb(db)
+      sendJson(res, 201, toFacilityDto(facility))
+      return
+    }
+
+    params = matchRoute(pathname, '/api/owner/facilities/:id')
+    if (params && (method === 'GET' || method === 'PUT' || method === 'DELETE')) {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const facility = db.facilities.find((f) => String(f.id) === String(params.id))
+      if (!facility) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy cơ sở')
+        return
+      }
+      if (String(facility.ownerId) !== String(owner.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Cơ sở không thuộc quyền quản lý của bạn')
+        return
+      }
+
+      if (method === 'GET') {
+        sendJson(res, 200, toFacilityDto(facility))
+        return
+      }
+
+      if (method === 'PUT') {
+        const body = await readBody(req)
+        const name = String(body.name || '').trim()
+        const address = String(body.address || '').trim()
+        const district = String(body.district || '').trim()
+        const errors = []
+        if (!name) errors.push({ field: 'name', message: 'Tên cơ sở không được để trống' })
+        if (!address) errors.push({ field: 'address', message: 'Địa chỉ không được để trống' })
+        if (!district) errors.push({ field: 'district', message: 'Quận/huyện không được để trống' })
+        if (errors.length > 0) {
+          sendError(res, 400, 'VALIDATION_FAILED', 'Thông tin cơ sở không hợp lệ', errors)
+          return
+        }
+
+        facility.name = name
+        facility.address = address
+        facility.district = district
+        facility.city = String(body.city ?? facility.city ?? 'TP. Hồ Chí Minh').trim()
+        facility.phone = String(body.phone ?? '').trim()
+        facility.description = String(body.description ?? '').trim()
+        facility.imageUrl = String(body.imageUrl ?? '').trim()
+        if (body.status === 'ACTIVE' || body.status === 'INACTIVE') {
+          facility.status = body.status
+        }
+        facility.updatedAt = nowIso()
+        writeDb(db)
+        sendJson(res, 200, toFacilityDto(facility))
+        return
+      }
+
+      // DELETE /api/owner/facilities/:id
+      const hasCourts = db.courts.some((c) => String(c.facilityId) === String(facility.id))
+      if (hasCourts) {
+        sendError(
+          res,
+          409,
+          'HAS_BOOKINGS',
+          'Không thể xóa cơ sở vẫn còn sân trực thuộc. Hãy chuyển cơ sở sang INACTIVE.',
+        )
+        return
+      }
+      db.facilities = db.facilities.filter((f) => String(f.id) !== String(facility.id))
+      writeDb(db)
+      sendJson(res, 204, null)
+      return
+    }
+
+    // 22-27. OWNER COURTS & COURT BOOKINGS
+    if (method === 'GET' && pathname === '/api/owner/courts') {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const ownerFacilityIds = new Set(
+        db.facilities
+          .filter((f) => String(f.ownerId) === String(owner.id))
+          .map((f) => String(f.id)),
+      )
+      const facilityId = searchParams.get('facilityId')
+      const keyword = (searchParams.get('keyword') || '').trim().toLowerCase()
+
+      let list = db.courts
+        .filter((c) => ownerFacilityIds.has(String(c.facilityId)))
+        .map((c) => toCourtDto(c, db))
+
+      if (facilityId) list = list.filter((c) => String(c.facilityId) === String(facilityId))
+      if (keyword) list = list.filter((c) => c.name.toLowerCase().includes(keyword))
+
+      sendJson(res, 200, paginate(list, searchParams, 10))
+      return
+    }
+
+    if (method === 'POST' && pathname === '/api/owner/courts') {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const body = await readBody(req)
+      const facilityId = String(body.facilityId || '')
+      const courtTypeId = String(body.courtTypeId || '')
+      const name = String(body.name || '').trim()
+      const pricePerHour = Number(body.pricePerHour)
+
+      const errors = []
+      if (!name) errors.push({ field: 'name', message: 'Tên sân không được để trống' })
+      if (!Number.isFinite(pricePerHour) || pricePerHour <= 0) {
+        errors.push({ field: 'pricePerHour', message: 'Giá theo giờ phải lớn hơn 0' })
+      }
+      if (errors.length > 0) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Thông tin sân không hợp lệ', errors)
+        return
+      }
+
+      const facility = db.facilities.find((f) => String(f.id) === facilityId)
+      if (!facility) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy cơ sở')
+        return
+      }
+      if (String(facility.ownerId) !== String(owner.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Cơ sở không thuộc quyền quản lý của bạn')
+        return
+      }
+
+      const courtType = db['court-types'].find((t) => String(t.id) === courtTypeId)
+      if (!courtType) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Loại sân không hợp lệ', [
+          { field: 'courtTypeId', message: 'Loại sân không tồn tại' },
+        ])
+        return
+      }
+
+      const timestamp = nowIso()
+      const court = {
+        id: nextId(db.courts),
+        facilityId: String(facility.id),
+        courtTypeId: String(courtType.id),
+        name,
+        description: String(body.description || '').trim(),
+        surface: String(body.surface || '').trim(),
+        pricePerHour: Math.round(pricePerHour),
+        imageUrl: String(body.imageUrl || '').trim(),
+        status: body.status === 'MAINTENANCE' ? 'MAINTENANCE' : 'ACTIVE',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      db.courts.push(court)
+      writeDb(db)
+      sendJson(res, 201, toCourtDto(court, db))
+      return
+    }
+
+    params = matchRoute(pathname, '/api/owner/courts/:id/bookings')
+    if (method === 'GET' && params) {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const court = db.courts.find((c) => String(c.id) === String(params.id))
+      if (!court) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy sân')
+        return
+      }
+      const facility = db.facilities.find((f) => String(f.id) === String(court.facilityId))
+      if (!facility || String(facility.ownerId) !== String(owner.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Sân không thuộc quyền quản lý của bạn')
+        return
+      }
+
+      const fromDate = searchParams.get('fromDate') || ''
+      const toDate = searchParams.get('toDate') || ''
+      const dateErr = validateDateRange(fromDate, toDate)
+      if (dateErr) {
+        sendError(res, 400, 'VALIDATION_FAILED', dateErr.message, [dateErr])
+        return
+      }
+
+      const status = (searchParams.get('status') || '').trim()
+      const sort = parseSort(searchParams, 'bookingDate', 'desc')
+      if (!sort.valid) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Tham số sort không hợp lệ')
+        return
+      }
+
+      let list = db.bookings.filter((b) => String(b.courtId) === String(court.id))
+      if (status) list = list.filter((b) => b.status === status)
+      if (fromDate) list = list.filter((b) => b.bookingDate >= fromDate)
+      if (toDate) list = list.filter((b) => b.bookingDate <= toDate)
+
+      list.sort((a, b) => {
+        const cmp = `${a.bookingDate}T${a.startTime}`.localeCompare(`${b.bookingDate}T${b.startTime}`)
+        return sort.dir === 'asc' ? cmp : -cmp
+      })
+
+      sendJson(
+        res,
+        200,
+        paginate(
+          list.map((b) => toBookingDto(b, db, { includeUserContact: true })),
+          searchParams,
+          10,
+        ),
+      )
+      return
+    }
+
+    params = matchRoute(pathname, '/api/owner/courts/:id')
+    if (params && (method === 'GET' || method === 'PUT' || method === 'DELETE')) {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const court = db.courts.find((c) => String(c.id) === String(params.id))
+      if (!court) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy sân')
+        return
+      }
+      const facility = db.facilities.find((f) => String(f.id) === String(court.facilityId))
+      if (!facility || String(facility.ownerId) !== String(owner.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Sân không thuộc quyền quản lý của bạn')
+        return
+      }
+
+      if (method === 'GET') {
+        sendJson(res, 200, toCourtDto(court, db))
+        return
+      }
+
+      if (method === 'PUT') {
+        const body = await readBody(req)
+        const name = String(body.name || '').trim()
+        const pricePerHour = Number(body.pricePerHour)
+        const errors = []
+        if (!name) errors.push({ field: 'name', message: 'Tên sân không được để trống' })
+        if (!Number.isFinite(pricePerHour) || pricePerHour <= 0) {
+          errors.push({ field: 'pricePerHour', message: 'Giá theo giờ phải lớn hơn 0' })
+        }
+        if (errors.length > 0) {
+          sendError(res, 400, 'VALIDATION_FAILED', 'Thông tin sân không hợp lệ', errors)
+          return
+        }
+
+        if (body.facilityId !== undefined) {
+          const targetFacility = db.facilities.find(
+            (f) => String(f.id) === String(body.facilityId),
+          )
+          if (!targetFacility || String(targetFacility.ownerId) !== String(owner.id)) {
+            sendError(res, 403, 'NOT_OWNER', 'Cơ sở không thuộc quyền quản lý của bạn')
+            return
+          }
+          court.facilityId = String(targetFacility.id)
+        }
+        if (body.courtTypeId !== undefined) {
+          const targetType = db['court-types'].find(
+            (t) => String(t.id) === String(body.courtTypeId),
+          )
+          if (!targetType) {
+            sendError(res, 400, 'VALIDATION_FAILED', 'Loại sân không tồn tại')
+            return
+          }
+          court.courtTypeId = String(targetType.id)
+        }
+
+        court.name = name
+        court.description = String(body.description ?? '').trim()
+        court.surface = String(body.surface ?? '').trim()
+        court.pricePerHour = Math.round(pricePerHour)
+        court.imageUrl = String(body.imageUrl ?? '').trim()
+        if (body.status === 'ACTIVE' || body.status === 'MAINTENANCE') {
+          court.status = body.status
+        }
+        court.updatedAt = nowIso()
+        writeDb(db)
+        sendJson(res, 200, toCourtDto(court, db))
+        return
+      }
+
+      // DELETE /api/owner/courts/:id
+      const hasBookings = db.bookings.some((b) => String(b.courtId) === String(court.id))
+      if (hasBookings) {
+        sendError(
+          res,
+          409,
+          'HAS_BOOKINGS',
+          'Không thể xóa sân đã có booking. Hãy chuyển sân sang MAINTENANCE.',
+        )
+        return
+      }
+      db.courts = db.courts.filter((c) => String(c.id) !== String(court.id))
+      writeDb(db)
+      sendJson(res, 204, null)
+      return
+    }
+
+    // 28. GET /api/owner/bookings
+    if (method === 'GET' && pathname === '/api/owner/bookings') {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+
+      const fromDate = searchParams.get('fromDate') || ''
+      const toDate = searchParams.get('toDate') || ''
+      const dateErr = validateDateRange(fromDate, toDate)
+      if (dateErr) {
+        sendError(res, 400, 'VALIDATION_FAILED', dateErr.message, [dateErr])
+        return
+      }
+
+      const ownerFacilityIds = new Set(
+        db.facilities
+          .filter((f) => String(f.ownerId) === String(owner.id))
+          .map((f) => String(f.id)),
+      )
+      const ownerCourtMap = new Map(
+        db.courts
+          .filter((c) => ownerFacilityIds.has(String(c.facilityId)))
+          .map((c) => [String(c.id), c]),
+      )
+
+      const status = (searchParams.get('status') || '').trim()
+      const facilityId = searchParams.get('facilityId')
+      const courtId = searchParams.get('courtId')
+
+      let list = db.bookings.filter((b) => ownerCourtMap.has(String(b.courtId)))
+      if (status) list = list.filter((b) => b.status === status)
+      if (facilityId) {
+        list = list.filter(
+          (b) => String(ownerCourtMap.get(String(b.courtId))?.facilityId) === String(facilityId),
+        )
+      }
+      if (courtId) list = list.filter((b) => String(b.courtId) === String(courtId))
+      if (fromDate) list = list.filter((b) => b.bookingDate >= fromDate)
+      if (toDate) list = list.filter((b) => b.bookingDate <= toDate)
+
+      list.sort((a, b) => {
+        if (a.status === 'PENDING' && b.status !== 'PENDING') return -1
+        if (b.status === 'PENDING' && a.status !== 'PENDING') return 1
+        return `${b.bookingDate}T${b.startTime}`.localeCompare(`${a.bookingDate}T${a.startTime}`)
+      })
+
+      sendJson(
+        res,
+        200,
+        paginate(
+          list.map((b) => toBookingDto(b, db, { includeUserContact: true })),
+          searchParams,
+          10,
+        ),
+      )
+      return
+    }
+
+    // 29. PATCH /api/owner/bookings/:id/status
+    params = matchRoute(pathname, '/api/owner/bookings/:id/status')
+    if (method === 'PATCH' && params) {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const booking = db.bookings.find((b) => String(b.id) === String(params.id))
+      if (!booking) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy booking')
+        return
+      }
+      const court = db.courts.find((c) => String(c.id) === String(booking.courtId))
+      const facility = court
+        ? db.facilities.find((f) => String(f.id) === String(court.facilityId))
+        : null
+      if (!facility || String(facility.ownerId) !== String(owner.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Booking không thuộc sân của bạn')
+        return
+      }
+
+      const body = await readBody(req)
+      const nextStatus = String(body.status || '').trim()
+      const decisionNote = String(body.decisionNote || '').trim()
+
+      if (!['APPROVED', 'REJECTED', 'CANCELLED'].includes(nextStatus)) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Trạng thái cập nhật không hợp lệ')
+        return
+      }
+      if ((nextStatus === 'REJECTED' || nextStatus === 'CANCELLED') && !decisionNote) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Vui lòng nhập lý do từ chối hoặc hủy', [
+          { field: 'decisionNote', message: 'Lý do không được để trống' },
+        ])
+        return
+      }
+
+      const validTransition =
+        isBookingUpcoming(booking) &&
+        ((booking.status === 'PENDING' &&
+          (nextStatus === 'APPROVED' || nextStatus === 'REJECTED')) ||
+          (booking.status === 'APPROVED' && nextStatus === 'CANCELLED'))
+
+      if (!validTransition) {
+        sendError(
+          res,
+          409,
+          'INVALID_BOOKING_STATE',
+          'Không thể chuyển trạng thái booking này (đã qua giờ hoặc trạng thái không hợp lệ)',
+        )
+        return
+      }
+
+      booking.status = nextStatus
+      booking.decisionNote = decisionNote || null
+      booking.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 200, toBookingDto(booking, db, { includeUserContact: true }))
+      return
+    }
+
+    // 30. GET /api/owner/stats
+    if (method === 'GET' && pathname === '/api/owner/stats') {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const fromDate = searchParams.get('fromDate') || '2026-01-01'
+      const toDate = searchParams.get('toDate') || '2026-12-31'
+      const dateErr = validateDateRange(fromDate, toDate)
+      if (dateErr) {
+        sendError(res, 400, 'VALIDATION_FAILED', dateErr.message, [dateErr])
+        return
+      }
+
+      const ownerFacilityIds = new Set(
+        db.facilities
+          .filter((f) => String(f.ownerId) === String(owner.id))
+          .map((f) => String(f.id)),
+      )
+      const ownerCourts = db.courts.filter((c) => ownerFacilityIds.has(String(c.facilityId)))
+      const ownerCourtMap = new Map(ownerCourts.map((c) => [String(c.id), c]))
+
+      const approved = db.bookings.filter(
+        (b) =>
+          ownerCourtMap.has(String(b.courtId)) &&
+          b.status === 'APPROVED' &&
+          b.bookingDate >= fromDate &&
+          b.bookingDate <= toDate,
+      )
+
+      const totalRevenue = approved.reduce((sum, b) => sum + Number(b.totalPrice), 0)
+      const byDateMap = new Map()
+      const byCourtMap = new Map()
+
+      for (const b of approved) {
+        byDateMap.set(b.bookingDate, (byDateMap.get(b.bookingDate) || 0) + 1)
+        const prev = byCourtMap.get(String(b.courtId)) || 0
+        byCourtMap.set(String(b.courtId), prev + Number(b.totalPrice))
+      }
+
+      const bookingsByDate = Array.from(byDateMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, count]) => ({ date, count }))
+
+      const revenueByCourt = Array.from(byCourtMap.entries()).map(([courtId, revenue]) => ({
+        courtId: Number(courtId),
+        courtName: ownerCourtMap.get(courtId)?.name || '',
+        revenue,
+      }))
+
+      sendJson(res, 200, { fromDate, toDate, totalRevenue, bookingsByDate, revenueByCourt })
+      return
+    }
+
+    // 31-34. ADMIN USERS
+    if (method === 'GET' && pathname === '/api/admin/users') {
+      const admin = authenticate(req, res, db, ['ADMIN'])
+      if (!admin) return
+
+      const keyword = (searchParams.get('keyword') || '').trim().toLowerCase()
+      const role = (searchParams.get('role') || '').trim()
+      const status = (searchParams.get('status') || '').trim()
+
+      let list = db.users.map(sanitizeUser)
+      if (keyword) {
+        list = list.filter(
+          (u) =>
+            u.fullName.toLowerCase().includes(keyword) || u.email.toLowerCase().includes(keyword),
+        )
+      }
+      if (role) list = list.filter((u) => u.role === role)
+      if (status) list = list.filter((u) => u.status === status)
+
+      sendJson(res, 200, paginate(list, searchParams, 10))
+      return
+    }
+
+    if (method === 'POST' && pathname === '/api/admin/users') {
+      const admin = authenticate(req, res, db, ['ADMIN'])
+      if (!admin) return
+      const body = await readBody(req)
+      const fullName = String(body.fullName || '').trim()
+      const email = normalizeEmail(body.email)
+      const phone = String(body.phone || '').trim()
+      const password = String(body.password || '')
+      const role = String(body.role || 'OWNER').trim()
+
+      const errors = []
+      if (!fullName) errors.push({ field: 'fullName', message: 'Họ tên không được để trống' })
+      if (!email || !isValidEmail(email)) {
+        errors.push({ field: 'email', message: 'Email không hợp lệ' })
+      }
+      if (password.length < 8) {
+        errors.push({ field: 'password', message: 'Mật khẩu phải có ít nhất 8 ký tự' })
+      }
+      if (role !== 'USER' && role !== 'OWNER') {
+        errors.push({ field: 'role', message: 'Chỉ được tạo tài khoản với vai trò USER hoặc OWNER' })
+      }
+      if (errors.length > 0) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Thông tin tài khoản không hợp lệ', errors)
+        return
+      }
+
+      if (db.users.some((u) => u.email.toLowerCase() === email)) {
+        sendError(res, 409, 'EMAIL_EXISTS', 'Email đã tồn tại', [
+          { field: 'email', message: 'Email đã tồn tại trong hệ thống' },
+        ])
+        return
+      }
+
+      const timestamp = nowIso()
+      const newUser = {
+        id: nextId(db.users),
+        fullName,
+        email,
+        passwordHash: hashPassword(password),
+        phone,
+        role,
+        status: 'ACTIVE',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      db.users.push(newUser)
+      writeDb(db)
+      sendJson(res, 201, sanitizeUser(newUser))
+      return
+    }
+
+    params = matchRoute(pathname, '/api/admin/users/:id/role')
+    if (method === 'PATCH' && params) {
+      const admin = authenticate(req, res, db, ['ADMIN'])
+      if (!admin) return
+      const target = db.users.find((u) => String(u.id) === String(params.id))
+      if (!target) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy người dùng')
+        return
+      }
+      if (String(target.id) === String(admin.id) || target.role === 'ADMIN') {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Không thể thay đổi vai trò của tài khoản ADMIN')
+        return
+      }
+
+      const body = await readBody(req)
+      const nextRole = String(body.role || '').trim()
+      if (nextRole !== 'USER' && nextRole !== 'OWNER') {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Vai trò chỉ nhận USER hoặc OWNER')
+        return
+      }
+
+      if (target.role === 'OWNER' && nextRole === 'USER') {
+        const ownerFacilities = db.facilities.filter((f) => String(f.ownerId) === String(target.id))
+        const hasActiveFacility = ownerFacilities.some((f) => f.status === 'ACTIVE')
+        const ownerFacilityIds = new Set(ownerFacilities.map((f) => String(f.id)))
+        const ownerCourtIds = new Set(
+          db.courts
+            .filter((c) => ownerFacilityIds.has(String(c.facilityId)))
+            .map((c) => String(c.id)),
+        )
+        const hasUpcomingBooking = db.bookings.some(
+          (b) =>
+            ownerCourtIds.has(String(b.courtId)) &&
+            (b.status === 'PENDING' || b.status === 'APPROVED') &&
+            isBookingUpcoming(b),
+        )
+        if (hasActiveFacility || hasUpcomingBooking) {
+          sendError(
+            res,
+            409,
+            'OWNER_HAS_ACTIVE_DATA',
+            'Không thể hạ quyền Owner khi vẫn còn cơ sở ACTIVE hoặc booking sắp tới',
+          )
+          return
+        }
+      }
+
+      target.role = nextRole
+      target.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 200, sanitizeUser(target))
+      return
+    }
+
+    params = matchRoute(pathname, '/api/admin/users/:id/status')
+    if (method === 'PATCH' && params) {
+      const admin = authenticate(req, res, db, ['ADMIN'])
+      if (!admin) return
+      const target = db.users.find((u) => String(u.id) === String(params.id))
+      if (!target) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy người dùng')
+        return
+      }
+      if (String(target.id) === String(admin.id)) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Không thể tự khóa tài khoản của chính mình')
+        return
+      }
+
+      const body = await readBody(req)
+      const nextStatus = String(body.status || '').trim()
+      if (nextStatus !== 'ACTIVE' && nextStatus !== 'LOCKED') {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Trạng thái chỉ nhận ACTIVE hoặc LOCKED')
+        return
+      }
+
+      target.status = nextStatus
+      target.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 200, sanitizeUser(target))
+      return
+    }
+
+    sendError(res, 404, 'NOT_FOUND', `Endpoint không tồn tại: ${method} ${pathname}`)
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      sendError(res, 400, 'VALIDATION_FAILED', 'JSON body không hợp lệ')
+      return
+    }
+    console.error('[mock-server] Unexpected error:', err)
+    sendError(res, 500, 'INTERNAL_ERROR', 'Lỗi nội bộ máy chủ mock')
+  }
+}
+
+const port = parsePort()
+const server = http.createServer((req, res) => {
+  handleRequest(req, res)
+})
+
+server.listen(port, () => {
+  console.log(`[mock-server] Running at http://localhost:${port}/api`)
+  console.log('[mock-server] Demo password for seeded accounts: Password123')
+})
