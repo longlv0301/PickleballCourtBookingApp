@@ -169,13 +169,6 @@ export const courtSchema = Yup.object({
     .required('Vui lòng chọn trạng thái'),
 })
 
-export const decisionNoteSchema = Yup.object({
-  decisionNote: Yup.string()
-    .trim()
-    .max(255, 'Lý do tối đa 255 ký tự')
-    .required('Vui lòng nhập lý do'),
-})
-
 export const adminCreateUserSchema = Yup.object({
   fullName: Yup.string()
     .trim()

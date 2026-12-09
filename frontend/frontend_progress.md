@@ -20,12 +20,12 @@
 ## 1. Tổng quan dự án
 
 - **Tên dự án:** Hệ thống quản lý sân Pickleball (Pickleball Court Management System).
-- **Mục tiêu:** Xây dựng nền tảng web tập trung cho phép người chơi tìm kiếm, xem lịch trống và đặt khung giờ sân Pickleball trực tuyến; chủ sân quản lý nhiều cơ sở/sân, lịch sử đặt và duyệt booking của riêng mình; quản trị viên quản lý tài khoản trên toàn hệ thống. Hệ thống đảm bảo ngăn đặt trùng giờ, phân quyền chặt chẽ giữa các chủ sân và cung cấp trải nghiệm UX đầy đủ (loading, empty, error, success, responsive).
+- **Mục tiêu:** Xây dựng nền tảng web tập trung cho phép người chơi tìm kiếm, xem lịch trống, đặt khung giờ sân Pickleball trực tuyến và thanh toán qua cổng thanh toán (môi trường sandbox) để hệ thống tự động xác nhận trong vòng 10 phút; chủ sân quản lý nhiều cơ sở/sân và theo dõi danh sách/lịch sử đặt sân của riêng mình; quản trị viên quản lý tài khoản trên toàn hệ thống. Hệ thống đảm bảo ngăn đặt trùng giờ, phân quyền chặt chẽ giữa các chủ sân và cung cấp trải nghiệm UX đầy đủ (loading, empty, error, success, responsive).
 - **Đối tượng người dùng & Vai trò (Roles):**
   - **Guest** _(chưa đăng nhập, không lưu trong DB)_: Xem danh sách/chi tiết sân & cơ sở, tìm kiếm/lọc/sắp xếp, xem lịch trống theo ngày, đăng ký, đăng nhập.
-  - **USER** _(Người chơi)_: Toàn bộ quyền của Guest + đặt sân, xem chi tiết/lịch sử và hủy booking của mình, cập nhật hồ sơ cá nhân, đổi mật khẩu.
-  - **OWNER** _(Chủ sân, do Admin tạo hoặc nâng quyền)_: Toàn bộ quyền của USER (trừ đặt sân thuộc chính cơ sở mình) + CRUD cơ sở & sân của mình, xem lịch sử đặt theo từng sân, duyệt/từ chối/hủy booking thuộc sân của mình, xem thống kê (tùy chọn).
-  - **ADMIN** _(Quản trị viên)_: Toàn bộ quyền của USER + quản lý tài khoản (tìm kiếm, lọc, tạo OWNER/USER, đổi role USER ↔ OWNER, khóa/mở khóa tài khoản), xem thống kê tài khoản (tùy chọn). Không duyệt booking và không sửa sân của Owner.
+  - **USER** _(Người chơi)_: Toàn bộ quyền của Guest + đặt sân, thanh toán booking qua cổng thanh toán, xem chi tiết/lịch sử và hủy booking của mình khi còn `PENDING` (chưa hết hạn), cập nhật hồ sơ cá nhân, đổi mật khẩu.
+  - **OWNER** _(Chủ sân, do Admin tạo hoặc nâng quyền)_: Toàn bộ quyền của USER (trừ đặt sân thuộc chính cơ sở mình) + CRUD cơ sở & sân của mình, xem danh sách và lịch sử đặt theo từng sân (chỉ xem, không duyệt/từ chối/hủy thủ công), xem thống kê (tùy chọn).
+  - **ADMIN** _(Quản trị viên)_: Toàn bộ quyền của USER + quản lý tài khoản (tìm kiếm, lọc, tạo OWNER/USER, đổi role USER ↔ OWNER, khóa/mở khóa tài khoản), xem thống kê tài khoản (tùy chọn). Không thao tác trên cơ sở, sân hay booking của Owner.
 
 ---
 
@@ -41,7 +41,7 @@
 | State Management    | React Context API (`AuthContext`) + Custom Hooks (`useAuth`, `useFetch`) | Không dùng Redux                                           |
 | HTTP Client         | Axios `^1.21.1`                                                          | Kèm request/response interceptors                          |
 | Form & Validation   | Formik `^2.4.9` + Yup `^1.7.1`                                           | Map lỗi validation theo field từ BE                        |
-| Mock API            | `node mock/server.js` (`npm run mock`) & `json-server` `^1.0.0-beta.15` (`npm run mock:raw`) | Custom Node HTTP server mô phỏng 34 REST endpoint đọc `mock/db.json`; `json-server` giữ làm chế độ raw |
+| Mock API            | `node mock/server.js` (`npm run mock`) & `json-server` `^1.0.0-beta.15` (`npm run mock:raw`) | Custom Node HTTP server mô phỏng 35 REST endpoint + trang giả lập cổng thanh toán `/mock-payment` đọc `mock/db.json`; `json-server` giữ làm chế độ raw |
 | Toast & Date Picker | `react-toastify` `^11.2.0`, `react-datepicker` `^9.1.0`                  | Đã cài và cấu hình CSS + `<ToastContainer />`              |
 | Biểu đồ             | `recharts` _(chưa cài — cài khi làm `[FE-028]`)_                         | Dùng cho trang thống kê `/owner/dashboard`                 |
 | Linting             | ESLint `^10.15.0` (flat config)                                          | `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh` |
@@ -55,10 +55,10 @@ frontend/
   src/
     api/                # axiosClient.js, authApi.js, courtApi.js, bookingApi.js, ownerApi.js, adminApi.js
     assets/             # Ảnh tĩnh, ảnh mặc định cho sân/cơ sở khi thiếu imageUrl
-    components/         # Component dùng chung: Navbar, CourtCard, BookingForm, StatusBadge, ConfirmModal, Loading, EmptyState, ErrorMessage, PaginationBar, Layout...
+    components/         # Component dùng chung: Navbar, CourtCard, BookingForm, CountdownTimer, StatusBadge, ConfirmModal, Loading, EmptyState, ErrorMessage, PaginationBar, Layout...
     context/            # AuthContext.jsx (user, token, role, isAuthenticated, loading, login, logout, refreshUser)
     hooks/              # useAuth.js, useFetch.js
-    pages/              # Home, CourtDetail, FacilityDetail, Login, Register, Profile, MyBookings, Forbidden (403), NotFound (404)
+    pages/              # Home, CourtDetail, FacilityDetail, Login, Register, Profile, MyBookings, PaymentResult, Forbidden (403), NotFound (404)
       owner/            # OwnerFacilities, OwnerCourts, OwnerCourtBookings, OwnerBookings, OwnerDashboard
       admin/            # AdminUsers
     routes/             # AppRoutes.jsx, ProtectedRoute.jsx, GuestOnlyRoute.jsx
@@ -97,13 +97,14 @@ frontend/
   - Stateless JWT (hết hạn 24 giờ, không dùng refresh token).
   - Lưu `accessToken` trong `localStorage` (có ghi chú rủi ro XSS chấp nhận ở mức mock project trong `README.md`).
   - Request interceptor tự động gắn header `Authorization: Bearer <token>` nếu có token.
-  - Khi khởi động app có sẵn token: gọi `GET /users/me` để đồng bộ `user`, `role`, `status` mới nhất từ DB (BR-26). Nếu lỗi `401`, xóa token và chuyển về `/login` kèm toast.
+  - Khi khởi động app có sẵn token: gọi `GET /users/me` để đồng bộ `user`, `role`, `status` mới nhất từ DB (BR25). Nếu lỗi `401`, xóa token và chuyển về `/login` kèm toast.
 - **Định dạng response phân trang (`PageResponse`):**
   - `{ content: [], page: 0, size: 9|10, totalElements: 0, totalPages: 0 }` (`page` bắt đầu từ `0`, `size` tối đa `50`).
 - **Định dạng lỗi chuẩn từ BE:**
   - `{ status, code, message, errors: [{ field, message }] }`
 - **Quy tắc xử lý lỗi theo HTTP status & `code`:**
   - `400` (`VALIDATION_FAILED`): Map `errors` vào field của Formik; hiển thị `message` nếu lỗi chung.
+  - `400` (`INVALID_PAYMENT_SIGNATURE`): Chữ ký webhook/callback từ cổng thanh toán không hợp lệ.
   - `401` (`TOKEN_INVALID`): Interceptor xóa token/state, chuyển hướng `/login` kèm toast thông báo phiên đăng nhập hết hạn.
   - `401` (`BAD_CREDENTIALS`): Hiển thị thông báo lỗi ngay trên form đăng nhập (không redirect).
   - `403` (`ACCOUNT_LOCKED`): Interceptor đăng xuất (xóa token), chuyển về `/login` và hiển thị thông báo rõ ràng tài khoản đã bị khóa.
@@ -113,14 +114,15 @@ frontend/
   - `409`: Phân biệt theo `code`:
     - `EMAIL_EXISTS`: Map vào field `email` của form đăng ký / tạo user.
     - `BOOKING_OVERLAP`: Thông báo trùng giờ và **tự động tải lại lịch trống** (`GET /courts/{id}/availability`).
+    - `BOOKING_EXPIRED`: Thông báo đơn đặt sân đã quá hạn thanh toán 10 phút và tải lại danh sách / lịch trống.
     - `COURT_NOT_BOOKABLE`: Thông báo sân đang bảo trì hoặc cơ sở ngừng hoạt động và tải lại thông tin sân.
-    - `TOO_MANY_PENDING`: Thông báo vượt quá giới hạn tối đa 5 booking đang chờ duyệt.
-    - `INVALID_BOOKING_STATE`: Thông báo trạng thái booking không còn hợp lệ (ví dụ đã qua giờ) và tải lại danh sách.
+    - `TOO_MANY_PENDING`: Thông báo vượt quá giới hạn tối đa 2 booking đang chờ thanh toán (BR21).
+    - `INVALID_BOOKING_STATE`: Thông báo trạng thái booking không còn hợp lệ (ví dụ không thể hủy booking đã `APPROVED`) và tải lại danh sách.
     - `HAS_BOOKINGS`: Thông báo không thể xóa cơ sở/sân đã có booking hoặc cơ sở còn sân, gợi ý chuyển sang `INACTIVE`/`MAINTENANCE`.
     - `OWNER_HAS_ACTIVE_DATA`: Thông báo không thể hạ quyền Owner khi còn cơ sở ACTIVE hoặc booking sắp tới.
   - `500` / Lỗi mạng: Hiển thị thông báo thân thiện kèm nút "Thử lại".
 
-### 3.2 Bảng API (35 endpoints theo mục 7.1)
+### 3.2 Bảng API (36 endpoints theo mục 7.1)
 
 | Endpoint                          | Method | Mô tả                                                                                                                            | Trang / Component sử dụng                         | Trạng thái tích hợp |
 | :-------------------------------- | :----- | :------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ | :------------------ |
@@ -138,8 +140,10 @@ frontend/
 | `/courts/{id}/availability?date=` | GET    | Các khung giờ đã đặt (PENDING/APPROVED) của sân theo ngày                                                                        | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
 | `/bookings`                       | POST   | Tạo booking mới                                                                                                                  | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
 | `/bookings/me`                    | GET    | Danh sách booking của mình (`status`, `fromDate`, `toDate`, `sort`, `page`, `size`)                                              | `MyBookings`                                      | Đã tích hợp `MyBookings` |
-| `/bookings/{id}`                  | GET    | Chi tiết một booking của mình                                                                                                    | `MyBookings` (Modal/Drawer)                       | Đã tích hợp `BookingDetailModal` |
-| `/bookings/{id}/cancel`           | PATCH  | Hủy booking của mình                                                                                                             | `MyBookings`                                      | Đã tích hợp `MyBookings` |
+| `/bookings/{id}`                  | GET    | Chi tiết một booking của mình (kèm `expiresAt`, `paidAt`, `paymentRef`, `canPay`, `canCancel`)                                   | `MyBookings` (Modal/Drawer), `PaymentResult`      | Đã tích hợp `BookingDetailModal` & `PaymentResult` |
+| `/bookings/{id}/pay`              | POST   | Tạo URL thanh toán qua cổng thanh toán (sandbox) cho booking `PENDING` còn hạn                                                   | `BookingForm`, `MyBookings`, `BookingDetailModal` | Đã tích hợp `BookingForm`, `MyBookings`, `BookingDetailModal` & `PaymentResult` |
+| `/bookings/{id}/cancel`           | PATCH  | Hủy booking của mình khi còn `PENDING` (chưa hết hạn)                                                                            | `MyBookings`, `BookingDetailModal`                | Đã tích hợp `MyBookings` & `BookingDetailModal` |
+| `/payments/webhook`               | POST   | Webhook/IPN từ cổng thanh toán xác nhận thanh toán, tự động chuyển `APPROVED` (BE & Mock server xử lý)                           | `mock/server.js` (giả lập cổng thanh toán)        | Đã mô phỏng trong `mock/server.js` |
 | `/owner/facilities`               | GET    | Danh sách cơ sở của Owner                                                                                                        | `OwnerFacilities`, `OwnerCourts`, `OwnerBookings` | Chưa tích hợp       |
 | `/owner/facilities/{id}`          | GET    | Chi tiết một cơ sở của Owner (kể cả INACTIVE)                                                                                    | `OwnerFacilities` (Modal sửa)                     | Chưa tích hợp       |
 | `/owner/facilities`               | POST   | Tạo cơ sở mới                                                                                                                    | `OwnerFacilities`                                 | Chưa tích hợp       |
@@ -151,8 +155,7 @@ frontend/
 | `/owner/courts/{id}`              | PUT    | Cập nhật sân của Owner                                                                                                           | `OwnerCourts`                                     | Chưa tích hợp       |
 | `/owner/courts/{id}`              | DELETE | Xóa sân (chặn 409 `HAS_BOOKINGS`)                                                                                                | `OwnerCourts`                                     | Chưa tích hợp       |
 | `/owner/courts/{id}/bookings`     | GET    | Lịch sử booking của một sân (`status`, `fromDate`, `toDate`, `sort`, `page`, `size`)                                             | `OwnerCourtBookings`                              | Chưa tích hợp       |
-| `/owner/bookings`                 | GET    | Booking thuộc các sân của Owner (`status`, `facilityId`, `courtId`, `fromDate`, `toDate`, `page`, `size`)                        | `OwnerBookings`, `Navbar` (đếm PENDING)           | Chưa tích hợp       |
-| `/owner/bookings/{id}/status`     | PATCH  | Duyệt (`APPROVED`), từ chối (`REJECTED`) hoặc hủy (`CANCELLED`) kèm `decisionNote`                                               | `OwnerBookings`                                   | Chưa tích hợp       |
+| `/owner/bookings`                 | GET    | Booking thuộc các sân của Owner (chỉ xem: `status`, `facilityId`, `courtId`, `fromDate`, `toDate`, `page`, `size`)               | `OwnerBookings`                                   | Chưa tích hợp       |
 | `/owner/stats`                    | GET    | Thống kê doanh thu & lượt đặt theo ngày/sân (`fromDate`, `toDate`)                                                               | `OwnerDashboard`                                  | Chưa tích hợp       |
 | `/admin/users`                    | GET    | Danh sách tài khoản (`keyword`, `role`, `status`, `page`, `size`)                                                                | `AdminUsers`                                      | Chưa tích hợp       |
 | `/admin/users`                    | POST   | Tạo tài khoản `OWNER` hoặc `USER`                                                                                                | `AdminUsers`                                      | Chưa tích hợp       |
@@ -167,16 +170,17 @@ frontend/
 | Trang                        | Route                        | Mô tả                                                                                                                               | Role truy cập                  | API cần dùng                                                                                                               | Trạng thái |
 | :--------------------------- | :--------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------- | :--------- |
 | Trang chủ (Danh sách sân)    | `/`                          | Tìm kiếm theo từ khóa, lọc loại sân/quận/cơ sở/khoảng giá, sort giá/tên, grid 1/2/3 cột, phân trang                                 | Public (tất cả)                | `GET /courts`, `GET /court-types`, `GET /facilities/districts`, `GET /facilities`                                          | Hoàn thành |
-| Chi tiết sân & Đặt sân       | `/courts/:id`                | Thông tin sân & cơ sở, lịch trống theo ngày (phân biệt PENDING/APPROVED), form đặt sân, cảnh báo sân MAINTENANCE                    | Public (đặt sân cần đăng nhập) | `GET /courts/{id}`, `GET /courts/{id}/availability`, `POST /bookings`                                                      | Hoàn thành |
+| Chi tiết sân & Đặt sân       | `/courts/:id`                | Thông tin sân & cơ sở, lịch trống theo ngày (phân biệt `PENDING` còn hạn / `APPROVED`), form đặt sân, thông báo thanh toán + đếm ngược 10 phút sau khi đặt, cảnh báo sân MAINTENANCE | Public (đặt sân cần đăng nhập) | `GET /courts/{id}`, `GET /courts/{id}/availability`, `POST /bookings`, `POST /bookings/{id}/pay` | Hoàn thành |
 | Chi tiết cơ sở               | `/facilities/:id`            | Thông tin cơ sở và danh sách sân trực thuộc                                                                                         | Public (tất cả)                | `GET /facilities/{id}`                                                                                                     | Hoàn thành |
 | Đăng nhập                    | `/login`                     | Form email/mật khẩu, redirect theo role hoặc quay lại trang trước (giữ ngày/giờ đặt sân)                                            | Chỉ Guest                      | `POST /auth/login`                                                                                                         | Hoàn thành |
 | Đăng ký                      | `/register`                  | Form họ tên, email, SĐT, mật khẩu; tạo tài khoản `USER`                                                                             | Chỉ Guest                      | `POST /auth/register`                                                                                                      | Hoàn thành |
 | Hồ sơ cá nhân                | `/profile`                   | Xem thông tin tài khoản, sửa họ tên & SĐT, form đổi mật khẩu                                                                        | `USER`, `OWNER`, `ADMIN`       | `GET /users/me`, `PUT /users/me`, `PATCH /users/me/password`                                                               | Hoàn thành |
-| Lịch sử đặt sân của tôi      | `/my-bookings`               | Danh sách booking cá nhân, lọc trạng thái & khoảng ngày, modal/drawer chi tiết, nút hủy (`canCancel`)                               | `USER`, `OWNER`, `ADMIN`       | `GET /bookings/me`, `GET /bookings/{id}`, `PATCH /bookings/{id}/cancel`                                                    | Hoàn thành |
-| Quản lý cơ sở (Owner)        | `/owner/facilities`          | Bảng cơ sở của Owner, modal thêm/sửa, xóa có xác nhận, cảnh báo BR-19 khi chuyển INACTIVE                                           | `OWNER`                        | `GET/POST /owner/facilities`, `GET/PUT/DELETE /owner/facilities/{id}`                                                      | Chưa làm   |
-| Quản lý sân (Owner)          | `/owner/courts`              | Bảng sân của Owner, lọc cơ sở/tìm kiếm, modal thêm/sửa, xóa có xác nhận, nút "Xem lịch sử", cảnh báo BR-19                          | `OWNER`                        | `GET/POST /owner/courts`, `GET/PUT/DELETE /owner/courts/{id}`, `GET /owner/facilities`, `GET /court-types`                 | Chưa làm   |
+| Lịch sử đặt sân của tôi      | `/my-bookings`               | Danh sách booking cá nhân (4 trạng thái, bỏ `REJECTED`), lọc trạng thái & khoảng ngày, modal chi tiết, đồng hồ đếm ngược, nút thanh toán (`canPay`) & hủy khi `PENDING` (`canCancel`) | `USER`, `OWNER`, `ADMIN`       | `GET /bookings/me`, `GET /bookings/{id}`, `POST /bookings/{id}/pay`, `PATCH /bookings/{id}/cancel`                         | Hoàn thành |
+| Kết quả thanh toán           | `/payment/result`            | Trang nhận redirect từ cổng thanh toán sandbox: đồng bộ trạng thái booking từ BE, hiển thị kết quả thành công/thất bại và dẫn về `/my-bookings` | `USER`, `OWNER`, `ADMIN`       | `GET /bookings/{id}`                                                                                                       | Hoàn thành |
+| Quản lý cơ sở (Owner)        | `/owner/facilities`          | Bảng cơ sở của Owner, modal thêm/sửa, xóa có xác nhận, cảnh báo BR19 khi chuyển INACTIVE                                            | `OWNER`                        | `GET/POST /owner/facilities`, `GET/PUT/DELETE /owner/facilities/{id}`                                                      | Chưa làm   |
+| Quản lý sân (Owner)          | `/owner/courts`              | Bảng sân của Owner, lọc cơ sở/tìm kiếm, modal thêm/sửa, xóa có xác nhận, nút "Xem lịch sử", cảnh báo BR19                           | `OWNER`                        | `GET/POST /owner/courts`, `GET/PUT/DELETE /owner/courts/{id}`, `GET /owner/facilities`, `GET /court-types`                 | Chưa làm   |
 | Lịch sử đặt sân theo sân     | `/owner/courts/:id/bookings` | Tên sân/cơ sở ở đầu trang, bảng lịch sử mọi trạng thái, lọc trạng thái & khoảng ngày, thông tin người đặt (tên, SĐT)                | `OWNER`                        | `GET /owner/courts/{id}`, `GET /owner/courts/{id}/bookings`                                                                | Chưa làm   |
-| Quản lý booking (Owner)      | `/owner/bookings`            | Bảng booking thuộc sân Owner (mặc định PENDING lên đầu), lọc trạng thái/cơ sở/sân/ngày, Approve/Reject/Hủy kèm lý do                | `OWNER`                        | `GET /owner/bookings`, `PATCH /owner/bookings/{id}/status`, `GET /owner/facilities`, `GET /owner/courts`                   | Chưa làm   |
+| Quản lý booking (Owner)      | `/owner/bookings`            | Bảng booking thuộc sân Owner (chỉ xem, mặc định mới nhất trước), lọc trạng thái/cơ sở/sân/ngày                                      | `OWNER`                        | `GET /owner/bookings`, `GET /owner/facilities`, `GET /owner/courts`                                                        | Chưa làm   |
 | Dashboard Owner              | `/owner/dashboard`           | Thống kê lượt đặt theo ngày và doanh thu theo sân/cơ sở trong khoảng ngày chọn (biểu đồ `recharts` + thẻ tổng quan)                 | `OWNER`                        | `GET /owner/stats`                                                                                                         | Chưa làm   |
 | Quản lý tài khoản (Admin)    | `/admin/users`               | Bảng user có tìm kiếm, lọc role/status, phân trang, modal tạo Owner/User, đổi role, khóa/mở khóa (vô hiệu hóa trên dòng chính mình) | `ADMIN`                        | `GET/POST /admin/users`, `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/status`                                  | Chưa làm   |
 | Không đủ quyền               | `/403`                       | Thông báo không đủ quyền truy cập + nút quay về trang chủ                                                                           | Đã đăng nhập                   | —                                                                                                                          | Hoàn thành |
@@ -188,14 +192,15 @@ frontend/
 
 | Component        | Mục đích                                                                                                                                                                | Dùng ở đâu                                                                                                       | Trạng thái |
 | :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------- | :--------- |
-| `Navbar`         | Thanh điều hướng responsive theo role (Guest/User/Owner/Admin), hiển thị badge số booking PENDING cho Owner, nút đăng xuất                                              | `Layout` (toàn app)                                                                                              | Hoàn thành |
+| `Navbar`         | Thanh điều hướng responsive theo role (Guest/User/Owner/Admin), nút đăng xuất (không còn badge đếm `PENDING` cho Owner)                                                 | `Layout` (toàn app)                                                                                              | Hoàn thành |
 | `Layout`         | Khung trang chung gồm `Navbar`, container nội dung chính và footer                                                                                                      | Tất cả các trang chính                                                                                           | Hoàn thành |
 | `ProtectedRoute` | Route guard kiểm tra đăng nhập và `allowedRoles`, chuyển `/login` hoặc `/403`                                                                                           | `AppRoutes`                                                                                                      | Hoàn thành |
 | `GuestOnlyRoute` | Chặn user đã đăng nhập quay lại `/login`, `/register` (redirect theo role)                                                                                              | `AppRoutes`                                                                                                      | Hoàn thành |
 | `CourtCard`      | Thẻ hiển thị tóm tắt sân (ảnh + fallback, tên, loại sân, cơ sở, quận, giá/giờ, badge MAINTENANCE)                                                                       | `Home`, `FacilityDetail`                                                                                         | Hoàn thành |
-| `BookingForm`    | Form chọn ngày, hiển thị timeline/lưới khung giờ trống (06:00–22:00), chọn giờ bắt đầu/kết thúc (1–3h), ước tính tổng tiền, ghi chú                                     | `CourtDetail`                                                                                                    | Hoàn thành |
-| `StatusBadge`    | Hiển thị badge trạng thái booking (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `EXPIRED`, và `Đã hoàn thành` nếu APPROVED đã qua giờ) / trạng thái sân, cơ sở, user | `MyBookings`, `OwnerBookings`, `OwnerCourtBookings`, `OwnerFacilities`, `OwnerCourts`, `AdminUsers`, `CourtCard` | Hoàn thành |
-| `ConfirmModal`   | Hộp thoại xác nhận hành động (xóa, hủy, khóa/mở khóa, đổi role, duyệt); hỗ trợ chế độ nhập lý do bắt buộc (`decisionNote`) cho Owner Reject/Cancel                      | `MyBookings`, `OwnerFacilities`, `OwnerCourts`, `OwnerBookings`, `AdminUsers`                                    | Hoàn thành |
+| `BookingForm`    | Form chọn ngày, lưới khung giờ trống (06:00–22:00), chọn giờ (1–3h), ước tính tổng tiền, ghi chú; hiển thị thông báo thanh toán + đếm ngược 10 phút sau khi đặt         | `CourtDetail`                                                                                                    | Hoàn thành |
+| `CountdownTimer` | Đồng hồ đếm ngược thời hạn thanh toán từ `expiresAt` (`mm:ss`), tự gọi callback khi hết hạn                                                                             | `BookingForm`, `MyBookings`, `BookingDetailModal`                                                                | Hoàn thành |
+| `StatusBadge`    | Hiển thị badge 4 trạng thái booking (`PENDING` Chờ thanh toán, `APPROVED` Đã xác nhận, `CANCELLED` Đã hủy, `EXPIRED` Hết hạn, và `Đã hoàn thành` nếu APPROVED đã qua giờ) / trạng thái sân, cơ sở, user | `MyBookings`, `OwnerBookings`, `OwnerCourtBookings`, `OwnerFacilities`, `OwnerCourts`, `AdminUsers`, `CourtCard` | Hoàn thành |
+| `ConfirmModal`   | Hộp thoại xác nhận hành động (xóa, hủy booking `PENDING`, khóa/mở khóa, đổi role)                                                                                       | `MyBookings`, `OwnerFacilities`, `OwnerCourts`, `AdminUsers`                                                     | Hoàn thành |
 | `Loading`        | Hiển thị spinner hoặc skeleton khi đang tải dữ liệu                                                                                                                     | Mọi trang & modal có gọi API                                                                                     | Hoàn thành |
 | `EmptyState`     | Hiển thị trạng thái rỗng thân thiện kèm icon, mô tả và nút hành động tiếp theo (CTA)                                                                                    | `Home`, `MyBookings`, `OwnerFacilities`, `OwnerCourts`, `OwnerCourtBookings`, `OwnerBookings`, `AdminUsers`      | Hoàn thành |
 | `ErrorMessage`   | Hiển thị thông báo lỗi tải dữ liệu kèm nút "Thử lại" (`onRetry`)                                                                                                        | Mọi trang có gọi API                                                                                             | Hoàn thành |
@@ -326,11 +331,40 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
   - Phụ thuộc: `[FE-021]`
   - File liên quan: `frontend/src/pages/MyBookings.jsx`, `frontend/src/components/BookingDetailModal.jsx`
 
+### Giai đoạn 3.5: Đồng bộ Giai đoạn 0–3 theo nghiệp vụ thanh toán tự động xác nhận _(Ưu tiên trước Giai đoạn 4)_
+
+> **Lý do:** Tài liệu gốc đã đổi từ Owner duyệt thủ công sang hệ thống tự động xác nhận khi User thanh toán qua cổng thanh toán (sandbox) trong vòng 10 phút; bỏ trạng thái `REJECTED` & `decisionNote`; giữ quyền User hủy khi booking còn `PENDING` (chưa hết hạn). Cần đồng bộ hoàn toàn các phần đã xây ở Giai đoạn 0–3 trước khi bắt đầu Giai đoạn 4.
+
+- [x] **[FE-022a] Đồng bộ tầng `utils` & Component dùng chung _(Giai đoạn 0: `[FE-003]`, `[FE-006]`)_** — cập nhật `constants.js` & `errorHelper.js` (bỏ `REJECTED`; đổi nhãn `PENDING` → *"Chờ thanh toán"*, `APPROVED` → *"Đã xác nhận"*, `EXPIRED` → *"Hết hạn"*; thêm mã lỗi `BOOKING_EXPIRED`, `INVALID_PAYMENT_SIGNATURE`; sửa thông báo `TOO_MANY_PENDING` tối đa 2 đơn theo BR21); xóa schema `decisionNote` trong `validationSchemas.js`; đồng bộ `StatusBadge.jsx` và dọn bỏ phần `requireReason`/`decisionNote` trong `ConfirmModal.jsx`
+  - Tiêu chí hoàn thành: Không còn tham chiếu `REJECTED` hoặc `decisionNote` trong `utils/` và `components/`; bảng nhãn & màu khớp mục 9.9 tài liệu gốc; `npm run lint` & `npm run build` pass.
+  - Phụ thuộc: `[FE-003]`, `[FE-006]`
+  - File liên quan: `frontend/src/utils/constants.js`, `frontend/src/utils/errorHelper.js`, `frontend/src/utils/validationSchemas.js`, `frontend/src/components/StatusBadge.jsx`, `frontend/src/components/ConfirmModal.jsx`
+
+- [x] **[FE-022b] Đồng bộ Mock API `mock/db.json` & `mock/server.js` _(Giai đoạn 0: `[FE-005]`)_** — cập nhật `db.json` (bỏ `REJECTED`, `decisionNote`; bổ sung `expiresAt`, `paidAt`, `paymentRef` cho `bookings`); cập nhật `server.js`: `POST /bookings` gán `expiresAt = min(now + 10 phút, startTime)` & giới hạn tối đa 2 `PENDING` còn hạn; kiểm tra trùng giờ & `/availability` chỉ tính `APPROVED` hoặc `PENDING` còn hạn (`expiresAt > now`) và tự chuyển `PENDING` quá hạn sang `EXPIRED`; `GET /bookings/me` & `GET /bookings/{id}` trả `expiresAt`, `paidAt`, `paymentRef`, `canPay`, `canCancel` (chỉ `true` khi `PENDING` còn hạn); `PATCH /bookings/{id}/cancel` chỉ cho hủy `PENDING` còn hạn (`APPROVED` → `409 INVALID_BOOKING_STATE`, quá hạn → `409 BOOKING_EXPIRED`); bổ sung `POST /bookings/{id}/pay` + trang/endpoint giả lập cổng thanh toán sandbox & `POST /payments/webhook` (cho bấm Thanh toán thành công/thất bại rồi tự chuyển `APPROVED` và redirect về `/payment/result`); xóa `PATCH /owner/bookings/{id}/status`
+  - Tiêu chí hoàn thành: Chạy `npm run mock` mô phỏng trọn vẹn luồng đặt sân → giữ chỗ 10 phút → thanh toán qua cổng giả lập → tự động `APPROVED` / quá hạn `EXPIRED` / hủy khi `PENDING`; chặn hủy `APPROVED`.
+  - Phụ thuộc: `[FE-022a]`
+  - File liên quan: `frontend/mock/db.json`, `frontend/mock/server.js`
+
+- [x] **[FE-022c] Dọn `Navbar` & bổ sung route `/payment/result` _(Giai đoạn 1: `[FE-008]`, `[FE-009]`)_** — gỡ bỏ badge đếm booking `PENDING` và custom event liên quan trên `Navbar.jsx` (vì Owner không còn duyệt đơn); đăng ký route `/payment/result` (bọc `ProtectedRoute`) trong `AppRoutes.jsx`
+  - Tiêu chí hoàn thành: Navbar Owner gọn gàng đúng mục 9.1 mới, không còn code thừa đếm `PENDING`; route `/payment/result` được bảo vệ bởi `ProtectedRoute`; `npm run lint` & `npm run build` pass.
+  - Phụ thuộc: `[FE-022a]`
+  - File liên quan: `frontend/src/components/Navbar.jsx`, `frontend/src/routes/AppRoutes.jsx`
+
+- [x] **[FE-022d] Cập nhật `bookingApi.js`, tạo `CountdownTimer` & cập nhật `BookingForm` _(Giai đoạn 3: `[FE-018]`, `[FE-019]`)_** — thêm `payBooking(id)` (`POST /bookings/{id}/pay`) vào `bookingApi.js`; tạo component `CountdownTimer.jsx` dùng chung (đếm ngược `mm:ss` từ `expiresAt`, tự báo khi hết hạn); cập nhật `BookingForm.jsx`: đổi nhãn slot (`Chờ thanh toán` / `Đã xác nhận`), sau khi `POST /bookings` trả `201` kèm `expiresAt` thì hiển thị thông báo yêu cầu thanh toán kèm `CountdownTimer`, nút **"Thanh toán ngay"** (gọi `payBooking` và chuyển hướng sang `paymentUrl`) và nút xem `/my-bookings`; xử lý lỗi `409 BOOKING_EXPIRED`
+  - Tiêu chí hoàn thành: Đặt sân xong hiện đồng hồ đếm ngược 10 phút và nút Thanh toán ngay hoạt động với Mock API; đổi nhãn slot khớp tài liệu mới; `npm run lint` & `npm run build` pass.
+  - Phụ thuộc: `[FE-022b]`, `[FE-022c]`
+  - File liên quan: `frontend/src/api/bookingApi.js`, `frontend/src/components/CountdownTimer.jsx`, `frontend/src/components/BookingForm.jsx`, `frontend/src/pages/CourtDetail.jsx`
+
+- [x] **[FE-022e] Cập nhật `MyBookings`, `BookingDetailModal` & xây dựng trang `/payment/result` _(Giai đoạn 3: `[FE-021]`, `[FE-022]`)_** — cập nhật `MyBookings.jsx` (bỏ tab `REJECTED`, thêm `CountdownTimer` + nút **"Thanh toán"** khi `canPay === true` + nút **"Hủy"** khi `canCancel === true`, tự cập nhật khi hết giờ và xử lý `409 BOOKING_EXPIRED`); cập nhật `BookingDetailModal.jsx` (bỏ `decisionNote`, hiển thị `expiresAt` + `CountdownTimer`, `paidAt`, `paymentRef`, nút Thanh toán & Hủy theo `canPay`/`canCancel`); xây dựng `PaymentResult.jsx` cho route `/payment/result` (đọc query params redirect từ cổng thanh toán, gọi `GET /bookings/{id}` đồng bộ trạng thái thật từ BE, có cơ chế thử lại ngắn nếu webhook về trễ, hiển thị kết quả thành công/thất bại và nút quay về `/my-bookings`)
+  - Tiêu chí hoàn thành: Hoàn thiện toàn bộ luồng đặt sân → thanh toán cổng sandbox → `/payment/result` → `/my-bookings` (`APPROVED`, không còn nút hủy) và luồng tự hủy khi `PENDING` (giải phóng khung giờ ngay); `npm run lint` & `npm run build` pass.
+  - Phụ thuộc: `[FE-022d]`
+  - File liên quan: `frontend/src/pages/MyBookings.jsx`, `frontend/src/components/BookingDetailModal.jsx`, `frontend/src/pages/PaymentResult.jsx`, `frontend/src/routes/AppRoutes.jsx`
+
 ### Giai đoạn 4: Khu vực Chủ sân (Owner Portal)
 
-- [ ] **[FE-023] Xây dựng `ownerApi.js`** — viết toàn bộ hàm gọi API Owner: CRUD `facilities`, CRUD `courts`, `getCourtBookings(courtId, params)`, `getOwnerBookings(params)`, `updateBookingStatus(id, body)`, `getOwnerStats(params)`
-  - Tiêu chí hoàn thành: Bao phủ đủ 14 endpoint `/owner/*` trong mục 7.1, truyền tham số lọc/phân trang chuẩn xác.
-  - Phụ thuộc: `[FE-004]`
+- [ ] **[FE-023] Xây dựng `ownerApi.js`** — viết toàn bộ hàm gọi API Owner: CRUD `facilities`, CRUD `courts`, `getCourtBookings(courtId, params)`, `getOwnerBookings(params)`, `getOwnerStats(params)` (không còn `updateBookingStatus`)
+  - Tiêu chí hoàn thành: Bao phủ đủ 13 endpoint `/owner/*` trong mục 7.1, truyền tham số lọc/phân trang chuẩn xác.
+  - Phụ thuộc: `[FE-004]`, `[FE-022b]`
   - File liên quan: `frontend/src/api/ownerApi.js`
 
 - [ ] **[FE-024] Xây dựng Trang Quản lý cơ sở (`/owner/facilities`)** — bảng cơ sở của Owner có phân trang (cuộn ngang trên mobile), modal Thêm/Sửa cơ sở (Formik + Yup; dropdown quận lấy từ `GET /facilities/districts`; trường `imageUrl`, `status` ACTIVE/INACTIVE), cảnh báo số booking sắp tới bị ảnh hưởng khi chuyển sang `INACTIVE` (BR-19), nút Xóa có `ConfirmModal` và xử lý lỗi `409 HAS_BOOKINGS`
@@ -348,10 +382,10 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
   - Phụ thuộc: `[FE-025]`
   - File liên quan: `frontend/src/pages/owner/OwnerCourtBookings.jsx`
 
-- [ ] **[FE-027] Xây dựng Trang Quản lý booking của Owner (`/owner/bookings`) & cập nhật badge PENDING** — bảng booking thuộc các sân của Owner (mặc định hiển thị/lọc `PENDING` lên đầu), bộ lọc theo trạng thái, cơ sở, sân (lọc theo cơ sở đã chọn), khoảng ngày; thao tác **Duyệt** (`APPROVED`, có xác nhận), **Từ chối** (`REJECTED`, bắt buộc nhập `decisionNote`), **Hủy** booking `APPROVED` sắp tới (`CANCELLED`, bắt buộc nhập `decisionNote`); cập nhật trạng thái ngay trên bảng và cập nhật lại số badge `PENDING` trên Navbar
-  - Tiêu chí hoàn thành: Approve/Reject/Cancel cập nhật bảng & hiện toast; không cho gửi Reject/Cancel nếu thiếu lý do; xử lý lỗi `409 INVALID_BOOKING_STATE` khi booking đã qua giờ bắt đầu.
-  - Phụ thuộc: `[FE-009]`, `[FE-023]`
-  - File liên quan: `frontend/src/pages/owner/OwnerBookings.jsx`, `frontend/src/components/Navbar.jsx`
+- [ ] **[FE-027] Xây dựng Trang Quản lý booking của Owner (`/owner/bookings` — chỉ xem)** — bảng booking thuộc các sân của Owner (mặc định sắp xếp mới nhất trước), bộ lọc theo trạng thái (4 trạng thái: `PENDING`, `APPROVED`, `CANCELLED`, `EXPIRED`), cơ sở, sân (lọc theo cơ sở đã chọn), khoảng ngày; hiển thị thông tin người đặt (họ tên, SĐT), khung giờ, tổng tiền, `StatusBadge`; chỉ phục vụ theo dõi, không có nút duyệt, từ chối hay hủy
+  - Tiêu chí hoàn thành: Lọc/phân trang hoạt động chính xác, đủ 4 trạng thái UX, responsive trên mobile/desktop.
+  - Phụ thuộc: `[FE-022c]`, `[FE-023]`
+  - File liên quan: `frontend/src/pages/owner/OwnerBookings.jsx`
 
 - [ ] **[FE-028] Xây dựng Trang Dashboard thống kê Owner (`/owner/dashboard`) với `recharts`** — cài đặt `recharts`, chọn khoảng thời gian (`fromDate`, `toDate`), gọi `GET /owner/stats`, hiển thị thẻ tổng quan doanh thu (`APPROVED`) và biểu đồ `recharts` (số lượt booking theo ngày, doanh thu theo sân/cơ sở, responsive qua `ResponsiveContainer`)
   - Tiêu chí hoàn thành: Cài `recharts` trong `package.json`; đổi khoảng ngày cập nhật đúng thẻ tổng quan & biểu đồ; định dạng tiền VND rõ ràng trên tooltip/trục; đủ loading/empty/error và responsive trên mobile/desktop.
@@ -374,7 +408,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ### Giai đoạn 6: Tích hợp BE, Hoàn thiện UX, Responsive & Bàn giao
 
-- [ ] **[FE-032] Tích hợp end-to-end với Spring Boot Backend & tắt chế độ Mock** — chuyển `VITE_API_URL` sang BE thật, kiểm thử toàn bộ kịch bản demo mục 18 (Guest xem/lọc sân → Register/Login → Đặt sân + test trùng giờ 409 → Admin tạo Owner & khóa/mở khóa → Owner duyệt/từ chối/hủy booking & CRUD cơ sở/sân → User xem My Bookings & hủy → Owner xem lịch sử sân → test phân quyền 403)
+- [ ] **[FE-032] Tích hợp end-to-end với Spring Boot Backend & tắt chế độ Mock** — chuyển `VITE_API_URL` sang BE thật, kiểm thử toàn bộ kịch bản demo mục 18 (Guest xem/lọc sân → Register/Login → Đặt sân + đếm ngược 10 phút + test trùng giờ 409 + thanh toán cổng sandbox tự động `APPROVED` → Admin tạo Owner & khóa/mở khóa → Owner xem booking trên `/owner/bookings` & CRUD cơ sở/sân → User xem My Bookings & tự hủy đơn `PENDING` → Owner xem lịch sử sân → test phân quyền 403)
   - Tiêu chí hoàn thành: Tất cả 8 bước chính trong kịch bản demo mục 18 chạy thông suốt end-to-end không lỗi console.
   - Phụ thuộc: `[FE-010]`..`[FE-030]`, Backend sẵn sàng
   - File liên quan: `frontend/.env`, `frontend/src/api/*`
@@ -398,22 +432,29 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ## 7. Đang thực hiện (Current Focus)
 
-- **Đang làm:** Chưa bắt đầu task mới (vừa hoàn tất `[FE-022]` — xong toàn bộ **Giai đoạn 3: Đặt sân & Lịch sử đặt sân**).
-- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 4: Khu vực Chủ sân — Owner Portal):**
-  1. `[FE-023]` Xây dựng `ownerApi.js`
+- **Đang làm:** Đã hoàn tất toàn bộ **Giai đoạn 3.5 (`[FE-022a]`–`[FE-022e]`)** — sẵn sàng bắt đầu **Giai đoạn 4: Khu vực Chủ sân (Owner Portal)**.
+- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 4):**
+  1. `[FE-023]` Xây dựng `ownerApi.js` (đủ 13 endpoint `/owner/*`)
   2. `[FE-024]` Xây dựng Trang Quản lý cơ sở (`/owner/facilities`)
   3. `[FE-025]` Xây dựng Trang Quản lý sân (`/owner/courts`)
+  4. `[FE-026]` Xây dựng Trang Lịch sử đặt sân của từng sân (`/owner/courts/:id/bookings`)
+  5. `[FE-027]` Xây dựng Trang Quản lý booking của Owner (`/owner/bookings` — chỉ xem)
+  6. `[FE-028]` Xây dựng Trang Dashboard thống kê Owner (`/owner/dashboard`) với `recharts`
 
-### Ghi chú phiên trước (2026-12-06)
+### Ghi chú phiên trước (2026-12-09)
 
-- **Việc dở dang:** Không có task code nào đang làm dở (`[FE-018]` → `[FE-022]` đã hoàn tất và đều pass `npm run lint` & `npm run build`). Lưu ý: toàn bộ thay đổi của **Giai đoạn 3** hiện **chưa commit** trên branch `dev-nam` (kèm thay đổi ngoài phiên ở `frontend/README.md`, `frontend/mock/db.json`, `frontend/src/assets/`).
+- **Việc dở dang:**
+  - Không có task code nào đang làm dở giữa chừng; toàn bộ kế hoạch đồng bộ **Giai đoạn 3.5 (`[FE-022a]` → `[FE-022e]`)** đã sẵn sàng để bắt đầu từ `[FE-022a]` ở phiên tiếp theo.
+  - Các file đang có thay đổi chưa commit trong working tree: `Pickleball Court Management System.md`, `frontend/frontend_progress.md`, và `frontend/mock/db.json`.
 - **Quyết định mới:**
-  - Đồng bộ tài liệu theo `package.json`: `npm run mock` chạy `node mock/server.js --port 8080`, còn `json-server` chạy qua `npm run mock:raw`.
-  - Chốt màu badge `"Đã hoàn thành"` (BR-17) theo `src/utils/constants.js` (`bg: 'info'`, `text: 'dark'`).
-  - Đã tạo thư mục `backend/` rỗng ở root repo.
+  - Đồng bộ hoàn toàn tài liệu gốc `Pickleball Court Management System.md` và `frontend_progress.md` theo nghiệp vụ mới: hệ thống tự động xác nhận booking khi User thanh toán qua **cổng thanh toán thật (môi trường sandbox)** trong vòng 10 phút (`expires_at = min(created_at + 10 phút, thời điểm bắt đầu)`); quá hạn tự chuyển `EXPIRED`.
+  - Bỏ Owner duyệt/từ chối/hủy thủ công, bỏ trạng thái `REJECTED` và cột `decision_note`; trang `/owner/bookings` chuyển sang chỉ xem; bỏ badge đếm `PENDING` trên Navbar Owner.
+  - Giữ quyền **User tự hủy khi booking còn `PENDING`** (chưa hết hạn) để giải phóng khung giờ ngay; khi đã `APPROVED` thì không ai được hủy.
+  - Ưu tiên hoàn tất **Giai đoạn 3.5 (`[FE-022a]`–`[FE-022e]`)** để sửa khớp code Giai đoạn 0–3 trước khi bắt đầu **Giai đoạn 4 (`[FE-023]`–`[FE-028]`)**.
 - **Lỗi / lưu ý đã biết:**
+  - Code FE hiện tại (Giai đoạn 0–3, `[FE-001]`–`[FE-022]`) vẫn đang chạy theo spec cũ (còn `REJECTED`, `decisionNote`, chưa có đếm ngược 10 phút & luồng thanh toán) — sẽ được đồng bộ lần lượt trong Giai đoạn 3.5.
   - Không có lỗi lint/build. Vite có cảnh báo nhẹ kích thước chunk JS (~777 kB > 500 kB), có thể xem xét code-splitting ở `[FE-034]`.
-  - Trước khi triển khai `[FE-024]`–`[FE-027]` (Giai đoạn 4), lưu ý 3 câu hỏi mở với team BE ở mục 10 (BR-19 đếm booking sắp tới, cách lấy số badge `PENDING` trên Navbar Owner, và các trường ID trong DTO `GET /owner/courts/{id}`).
+  - Lưu ý 3 câu hỏi mở với team BE ở mục 10 (BR19 đếm booking sắp tới, chốt cổng thanh toán sandbox & query params `/payment/result`, và các trường ID trong DTO `GET /owner/courts/{id}`).
 
 ---
 
@@ -449,6 +490,12 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 | 2026-12-06 | `[FE-020]` | Tích hợp luồng chuyển hướng Guest khi bấm Đặt sân: trong `BookingForm`, khi Guest bấm submit sẽ chuyển sang `/login` kèm `location.state` (`from` + `bookingDraft` gồm `courtId`, `bookingDate`, `startTime`, `endTime`, `note`); sau khi đăng nhập (kể cả qua `/register` → `/login`) tự quay lại `/courts/:id`, khôi phục ngày/giờ/ghi chú vào form, xóa `bookingDraft` khỏi history state để tránh lặp khi F5 và hiện thông báo đã khôi phục; bổ sung thông báo giữ lựa chọn trên `Login.jsx` | `frontend/src/components/BookingForm.jsx`, `frontend/src/pages/Login.jsx`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
 | 2026-12-06 | `[FE-021]` | Xây dựng Trang Lịch sử đặt sân của tôi (`/my-bookings`) và gắn vào `AppRoutes`: tích hợp `GET /bookings/me` qua `useFetch`, tab lọc trạng thái (`Tất cả`, `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `EXPIRED`), lọc khoảng ngày `fromDate`/`toDate` (validate `fromDate <= toDate` và ≤ 366 ngày), sắp xếp mặc định mới nhất trước (`bookingDate,desc`), đồng bộ URL query params + tự reset `page=0` khi đổi bộ lọc, hiển thị bảng responsive kèm `StatusBadge` (gồm "Đã hoàn thành" theo BR-17), `PaginationBar` và đủ 4 trạng thái UX (`EmptyState` gợi ý đi tìm sân) | `frontend/src/pages/MyBookings.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
 | 2026-12-06 | `[FE-022]` | Xây dựng `BookingDetailModal` (gọi `GET /bookings/{id}` qua `useFetch`, hiển thị đầy đủ sân, cơ sở, địa chỉ, SĐT, ngày giờ, tổng tiền, `StatusBadge`, ghi chú và nổi bật `decisionNote` nếu bị từ chối/hủy bởi Owner, nút "Hủy đặt sân" chỉ hiện khi `canCancel === true`) và tích hợp cột thao tác ("Chi tiết", "Hủy") cùng luồng xác nhận `ConfirmModal` + `PATCH /bookings/{id}/cancel` vào `MyBookings.jsx` (cập nhật danh sách ngay, toast thành công, xử lý `409 INVALID_BOOKING_STATE` kèm refetch) | `frontend/src/components/BookingDetailModal.jsx`, `frontend/src/pages/MyBookings.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 3; pass `npm run lint` và `npm run build` |
+| 2026-12-09 | —          | Rà soát và đồng bộ toàn bộ `Pickleball Court Management System.md` & `frontend_progress.md` theo nghiệp vụ mới (cổng thanh toán thật sandbox tự động xác nhận trong 10 phút, User được hủy khi `PENDING`, Owner chỉ xem booking, bỏ `REJECTED` & `decisionNote`); bổ sung **Giai đoạn 3.5 (`[FE-022a]`–`[FE-022e]`)** để sửa đồng bộ Giai đoạn 0–3 trước khi sang Giai đoạn 4 | `Pickleball Court Management System.md`, `frontend/frontend_progress.md` | Cập nhật mục 1, 2.2, 3, 4, 5, 6, 7, 9.2, 10; sẵn sàng bắt đầu `[FE-022a]` |
+| 2026-12-09 | `[FE-022a]` | Đồng bộ tầng `utils` & Component dùng chung theo nghiệp vụ mới: bỏ `REJECTED`, cập nhật nhãn trạng thái booking (`Chờ thanh toán`, `Đã xác nhận`, `Hết hạn`), cập nhật `MAX_PENDING_BOOKINGS = 2` (BR21) & thêm `PAYMENT_HOLD_MINUTES = 10` (BR17), bổ sung mã lỗi `BOOKING_EXPIRED` và `INVALID_PAYMENT_SIGNATURE` trong `constants.js` & `errorHelper.js`; xóa `decisionNoteSchema` trong `validationSchemas.js`; kiểm tra `StatusBadge.jsx` đã đồng bộ tự động qua `BOOKING_STATUS_CONFIG`; dọn bỏ `requireReason`/`decisionNote` trong `ConfirmModal.jsx` | `frontend/src/utils/constants.js`, `frontend/src/utils/errorHelper.js`, `frontend/src/utils/validationSchemas.js`, `frontend/src/components/ConfirmModal.jsx`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-09 | `[FE-022b]` | Đồng bộ Mock API (`mock/db.json` & `mock/server.js`) theo nghiệp vụ thanh toán tự động xác nhận: làm sạch dữ liệu seed 10 booking đủ 4 trạng thái (bỏ `REJECTED`/`decisionNote`, thêm `expiresAt`, `paidAt`, `paymentRef`); tự động hết hạn `PENDING` quá `expiresAt` sang `EXPIRED`; cập nhật `POST /bookings` (`expiresAt = min(now + 10 phút, startTime)`, giới hạn tối đa 2 `PENDING` còn hạn), `/availability`, `GET /bookings/me` & `/bookings/{id}` (`canPay`, `canCancel`), `PATCH /bookings/{id}/cancel` (chỉ hủy `PENDING` còn hạn); bổ sung `POST /bookings/{id}/pay`, trang giả lập cổng thanh toán `GET /mock-payment` và `POST /payments/webhook` (xác thực HMAC, idempotent); xóa `PATCH /owner/bookings/{id}/status`; bổ sung xử lý BR14 khi khóa USER/OWNER | `frontend/mock/db.json`, `frontend/mock/server.js`, `frontend/frontend_progress.md` | Pass 11/11 smoke test mock API, `npm run lint` và `npm run build` |
+| 2026-12-09 | `[FE-022c]` | Dọn bỏ badge đếm booking `PENDING` và custom event `owner:pending-bookings-updated` trong `Navbar.jsx` khớp mục 9.1 mới; đăng ký route `/payment/result` (bọc `ProtectedRoute`, tạm dùng `RoutePlaceholder` chờ `[FE-022e]`) trong `AppRoutes.jsx` | `frontend/src/components/Navbar.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-09 | `[FE-022d]` | Bổ sung `payBooking(id)` (`POST /bookings/{id}/pay`) vào `bookingApi.js`; tạo component `CountdownTimer.jsx` dùng chung (đếm ngược `mm:ss` / `hh:mm:ss` từ `expiresAt`, tự đổi màu cảnh báo ≤ 2 phút và gọi `onExpire` khi hết giờ); cập nhật `BookingForm.jsx` (đổi nhãn slot `Chờ thanh toán` / `Đã xác nhận`, hiển thị panel yêu cầu thanh toán + `CountdownTimer` + nút **Thanh toán ngay** gọi `payBooking` chuyển hướng `paymentUrl` + nút xem `/my-bookings` sau khi `POST /bookings` trả `201`, xử lý `409 BOOKING_EXPIRED` và tự làm mới lịch trống khi hết hạn) | `frontend/src/api/bookingApi.js`, `frontend/src/components/CountdownTimer.jsx`, `frontend/src/components/BookingForm.jsx`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-09 | `[FE-022e]` | Cập nhật `BookingDetailModal.jsx` (bỏ `decisionNote`/`REJECTED`, hiển thị hạn thanh toán + `CountdownTimer`, `paidAt`, `paymentRef`, nút Thanh toán ngay & Hủy theo `canPay`/`canCancel`); cập nhật `MyBookings.jsx` (bỏ tab `REJECTED`, đổi nhãn tab khớp mục 9.9, thêm `CountdownTimer`, nút Thanh toán gọi `payBooking` và tự refetch khi hết hạn/gặp `409 BOOKING_EXPIRED`); xây dựng trang `PaymentResult.jsx` và gắn vào route `/payment/result` trong `AppRoutes.jsx` (đồng bộ trạng thái thật từ `GET /bookings/{id}`, tự retry tối đa 3 lần khi webhook về trễ, hiển thị kết quả thành công/chưa hoàn tất/hết hạn kèm nút thanh toán lại & dẫn về `/my-bookings`) | `frontend/src/components/BookingDetailModal.jsx`, `frontend/src/pages/MyBookings.jsx`, `frontend/src/pages/PaymentResult.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 3.5; pass `npm run lint` và `npm run build` |
 
 ---
 
@@ -462,17 +509,18 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 - **UI Framework:** Dùng **Bootstrap 5 + React-Bootstrap + Lucide React** (đã được cài sẵn trong `package.json`), không cài thêm Tailwind để tránh xung đột style.
 - **Toast & Date Picker:** Cài và sử dụng **`react-toastify`** (thông báo toast toàn cục) và **`react-datepicker`** (chọn ngày đặt sân & bộ lọc khoảng ngày).
-- **Mock API:** Sử dụng custom Node HTTP server `frontend/mock/server.js` (`npm run mock`, cổng `8080`, đọc `frontend/mock/db.json`) mô phỏng đủ 34 REST endpoint chuẩn Spring Boot khi BE chưa hoàn thiện; giữ `json-server` ở script `npm run mock:raw`.
+- **Mock API:** Sử dụng custom Node HTTP server `frontend/mock/server.js` (`npm run mock`, cổng `8080`, đọc `frontend/mock/db.json`) mô phỏng 35 REST endpoint chuẩn Spring Boot + trang giả lập cổng thanh toán `/mock-payment` khi BE chưa hoàn thiện; giữ `json-server` ở script `npm run mock:raw`.
 - **Lưu trữ JWT:** Lưu ở `localStorage` theo mục 9.3 của tài liệu; chấp nhận rủi ro XSS ở phạm vi mock project và ghi chú rõ trong `README.md`.
 - **Tổ chức tầng API:** Tách thành 5 module (`authApi`, `courtApi`, `bookingApi`, `ownerApi`, `adminApi`) cùng dùng chung `axiosClient.js` để dễ đối chiếu với API contract và dễ chuyển đổi từ Mock API sang BE thật.
 - **Biểu đồ:** Sử dụng **`recharts`** cho trang thống kê `/owner/dashboard` (sẽ cài đặt khi triển khai `[FE-028]`).
 - **Phạm vi các màn hình tùy chọn (đã chốt ngày 2026-12-04):** Triển khai **`/facilities/:id`** (`[FE-017]`) và **`/owner/dashboard`** (`[FE-028]`, dùng `recharts`); **không triển khai** thẻ thống kê `/admin/stats` (`[FE-031]`). Vẫn giữ thứ tự ưu tiên theo mục 14 (hoàn thiện luồng lõi ổn định rồi hoàn thiện dashboard).
-- **Badge `"Đã hoàn thành"` (BR-17, đã chốt ngày 2026-12-04):** Dùng đúng cấu hình trong `src/utils/constants.js` (`bg: 'info'`, `text: 'dark'`) để phân biệt với `"Đã duyệt"` (`bg: 'success'`).
+- **Badge `"Đã hoàn thành"` (BR17, đã chốt ngày 2026-12-04):** Dùng đúng cấu hình trong `src/utils/constants.js` (`bg: 'info'`, `text: 'dark'`) để phân biệt với `"Đã xác nhận"` (`bg: 'success'`).
+- **Luồng thanh toán & hủy booking (đã chốt ngày 2026-12-09):** Tích hợp **cổng thanh toán thật (môi trường sandbox)** với thời hạn giữ chỗ 10 phút (`expires_at = min(created_at + 10 phút, thời điểm bắt đầu)`), hệ thống tự chuyển `APPROVED` khi nhận webhook hợp lệ; cho phép User hủy khi booking còn `PENDING` (chưa hết hạn), khóa hủy sau khi `APPROVED`; trang Owner chỉ xem booking.
 
 ---
 
 ## 10. Câu hỏi còn mở
 
-1. **Cảnh báo số booking sắp tới bị ảnh hưởng (BR-19 — hỏi team BE):** Mục 9.6 yêu cầu khi Owner chuyển sân sang `MAINTENANCE` hoặc cơ sở sang `INACTIVE`, giao diện cảnh báo số booking sắp tới bị ảnh hưởng. Tuy nhiên, API mục 7.1 chưa có trường `upcomingBookingsCount` trong response của `GET /owner/facilities` / `GET /owner/courts`. Team BE có bổ sung trường này vào DTO không, hay FE phải tự gọi `GET /owner/bookings` để đếm?
-2. **Đếm số booking `PENDING` trên Navbar Owner (hỏi team BE):** Để hiển thị badge số booking `PENDING` trên Navbar Owner, FE sẽ gọi `GET /owner/bookings?status=PENDING&page=0&size=1` rồi lấy `totalElements`, hay team BE sẽ cung cấp endpoint đếm riêng?
+1. **Cảnh báo số booking sắp tới bị ảnh hưởng (BR19 — hỏi team BE):** Mục 9.6 yêu cầu khi Owner chuyển sân sang `MAINTENANCE` hoặc cơ sở sang `INACTIVE`, giao diện cảnh báo số booking sắp tới bị ảnh hưởng. Tuy nhiên, API mục 7.1 chưa có trường `upcomingBookingsCount` trong response của `GET /owner/facilities` / `GET /owner/courts`. Team BE có bổ sung trường này vào DTO không, hay FE phải tự gọi `GET /owner/bookings` để đếm?
+2. **Cổng thanh toán sandbox & tham số redirect `/payment/result` (hỏi team BE):** Team chọn cổng thanh toán sandbox cụ thể nào (VNPay / MoMo / SePay)? Khi cổng thanh toán redirect người dùng về `PAYMENT_RETURN_URL` (`/payment/result`), URL sẽ đính kèm những query params nào (ví dụ `bookingId`, `vnp_ResponseCode`, `resultCode`) để FE lấy `bookingId` gọi `GET /bookings/{id}` đồng bộ trạng thái?
 3. **Cấu trúc DTO chi tiết cho các endpoint chưa có ví dụ JSON (hỏi team BE):** Mục 7.2 chưa có JSON mẫu cho `GET /users/me`, `PUT /users/me`, `GET /bookings/{id}`, `GET /facilities/{id}`, `GET /owner/facilities/{id}`, `GET /owner/courts/{id}`, `GET /admin/users`. Đặc biệt cần xác nhận `GET /owner/courts/{id}` có trả về `facilityId` và `courtTypeId` (dạng ID số) để bind vào dropdown form sửa sân hay không.

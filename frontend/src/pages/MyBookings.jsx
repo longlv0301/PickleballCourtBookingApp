@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Alert, Button, Card, Col, Container, Form, Nav, Row, Table } from 'react-bootstrap'
+import { Alert, Button, Card, Col, Container, Form, Nav, Row, Spinner, Table } from 'react-bootstrap'
 import DatePicker from 'react-datepicker'
 import {
   Building2,
@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CalendarX2,
   Clock,
+  CreditCard,
   Eye,
   MapPin,
   Plus,
@@ -18,6 +19,7 @@ import { toast } from 'react-toastify'
 import bookingApi from '../api/bookingApi.js'
 import BookingDetailModal from '../components/BookingDetailModal.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import CountdownTimer from '../components/CountdownTimer.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import Loading from '../components/Loading.jsx'
@@ -44,11 +46,10 @@ const DEFAULT_SORT = 'bookingDate,desc'
 
 const STATUS_TABS = [
   { value: '', label: 'Tất cả' },
-  { value: BOOKING_STATUS.PENDING, label: 'Chờ duyệt' },
-  { value: BOOKING_STATUS.APPROVED, label: 'Đã duyệt' },
-  { value: BOOKING_STATUS.REJECTED, label: 'Từ chối' },
+  { value: BOOKING_STATUS.PENDING, label: 'Chờ thanh toán' },
+  { value: BOOKING_STATUS.APPROVED, label: 'Đã xác nhận' },
   { value: BOOKING_STATUS.CANCELLED, label: 'Đã hủy' },
-  { value: BOOKING_STATUS.EXPIRED, label: 'Quá hạn' },
+  { value: BOOKING_STATUS.EXPIRED, label: 'Hết hạn' },
 ]
 
 const ALLOWED_STATUS_VALUES = new Set(STATUS_TABS.map((tab) => tab.value))
@@ -90,6 +91,7 @@ export function MyBookings() {
   const [selectedBookingId, setSelectedBookingId] = useState(null)
   const [cancelTarget, setCancelTarget] = useState(null)
   const [cancelling, setCancelling] = useState(false)
+  const [payingBookingId, setPayingBookingId] = useState(null)
 
   const rawStatus = searchParams.get('status') || ''
   const status = ALLOWED_STATUS_VALUES.has(rawStatus) ? rawStatus : ''
@@ -184,6 +186,39 @@ export function MyBookings() {
     setCancelTarget(null)
   }
 
+  const handleBookingExpire = useCallback(() => {
+    refetch()
+  }, [refetch])
+
+  const handlePayBooking = async (booking) => {
+    if (!booking?.id || payingBookingId !== null) return
+
+    setPayingBookingId(booking.id)
+    try {
+      const result = await bookingApi.payBooking(booking.id)
+      if (result?.paymentUrl) {
+        window.location.assign(result.paymentUrl)
+        return
+      }
+      toast.error('Không nhận được liên kết thanh toán từ hệ thống. Vui lòng thử lại.')
+    } catch (err) {
+      const { status: errStatus, code } = extractApiError(err)
+      const message = getErrorMessage(err, 'Không thể khởi tạo thanh toán. Vui lòng thử lại.')
+      toast.error(message)
+
+      if (
+        errStatus === 409 ||
+        code === ERROR_CODES.BOOKING_EXPIRED ||
+        code === ERROR_CODES.INVALID_BOOKING_STATE
+      ) {
+        setSelectedBookingId(null)
+        refetch()
+      }
+    } finally {
+      setPayingBookingId(null)
+    }
+  }
+
   const handleConfirmCancel = async () => {
     if (!cancelTarget || cancelling) return
 
@@ -198,7 +233,11 @@ export function MyBookings() {
       const message = getErrorMessage(err, 'Không thể hủy đơn đặt sân. Vui lòng thử lại.')
       toast.error(message)
 
-      if (errStatus === 409 || code === ERROR_CODES.INVALID_BOOKING_STATE) {
+      if (
+        errStatus === 409 ||
+        code === ERROR_CODES.BOOKING_EXPIRED ||
+        code === ERROR_CODES.INVALID_BOOKING_STATE
+      ) {
         setCancelTarget(null)
         refetch()
       }
@@ -417,17 +456,19 @@ export function MyBookings() {
                         {formatCurrency(booking.totalPrice)}
                       </td>
 
-                      <td style={{ minWidth: 150 }}>
-                        <StatusBadge booking={booking} />
-                        {booking.decisionNote && (
-                          <div
-                            className="small text-muted mt-1 text-truncate"
-                            style={{ maxWidth: 200 }}
-                            title={booking.decisionNote}
-                          >
-                            Lý do: {booking.decisionNote}
-                          </div>
-                        )}
+                      <td style={{ minWidth: 160 }}>
+                        <div className="d-flex flex-column align-items-start gap-1">
+                          <StatusBadge booking={booking} />
+                          {booking.status === BOOKING_STATUS.PENDING &&
+                            booking.canPay === true &&
+                            booking.expiresAt && (
+                              <CountdownTimer
+                                expiresAt={booking.expiresAt}
+                                onExpire={handleBookingExpire}
+                                prefix="Còn "
+                              />
+                            )}
+                        </div>
                       </td>
 
                       <td
@@ -435,6 +476,29 @@ export function MyBookings() {
                         onClick={(event) => event.stopPropagation()}
                       >
                         <div className="d-inline-flex align-items-center gap-1">
+                          {booking.canPay === true && (
+                            <Button
+                              type="button"
+                              variant="success"
+                              size="sm"
+                              disabled={payingBookingId !== null}
+                              onClick={() => handlePayBooking(booking)}
+                              className="d-inline-flex align-items-center gap-1"
+                            >
+                              {payingBookingId === booking.id ? (
+                                <Spinner
+                                  animation="border"
+                                  size="sm"
+                                  role="status"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <CreditCard size={14} />
+                              )}
+                              <span>Thanh toán</span>
+                            </Button>
+                          )}
+
                           <Button
                             type="button"
                             variant="outline-primary"
@@ -451,6 +515,7 @@ export function MyBookings() {
                               type="button"
                               variant="outline-danger"
                               size="sm"
+                              disabled={payingBookingId === booking.id}
                               onClick={() => handleRequestCancel(booking)}
                               className="d-inline-flex align-items-center gap-1"
                             >
@@ -482,7 +547,10 @@ export function MyBookings() {
         show={Boolean(selectedBookingId)}
         bookingId={selectedBookingId}
         onClose={handleCloseDetail}
+        onRequestPay={handlePayBooking}
         onRequestCancel={handleRequestCancel}
+        onBookingExpired={handleBookingExpire}
+        payingBookingId={payingBookingId}
       />
 
       {/* Modal xác nhận hủy đơn đặt sân */}

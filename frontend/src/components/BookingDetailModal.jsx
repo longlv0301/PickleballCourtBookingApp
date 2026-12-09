@@ -1,18 +1,21 @@
-import { Alert, Button, Col, Modal, Row } from 'react-bootstrap'
+import { Alert, Button, Col, Modal, Row, Spinner } from 'react-bootstrap'
 import {
-  AlertTriangle,
   Building2,
   Calendar,
+  CheckCircle2,
   Clock,
+  CreditCard,
   ExternalLink,
   FileText,
   MapPin,
   Phone,
   Receipt,
+  Timer,
   XCircle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import bookingApi from '../api/bookingApi.js'
+import CountdownTimer from './CountdownTimer.jsx'
 import ErrorMessage from './ErrorMessage.jsx'
 import Loading from './Loading.jsx'
 import StatusBadge from './StatusBadge.jsx'
@@ -21,17 +24,14 @@ import { BOOKING_STATUS } from '../utils/constants.js'
 import { formatCurrency } from '../utils/formatCurrency.js'
 import { formatDate, formatDateTime, formatTimeRange } from '../utils/formatDate.js'
 
-function getDecisionNoteTitle(status) {
-  if (status === BOOKING_STATUS.REJECTED) return 'Lý do từ chối từ chủ sân'
-  if (status === BOOKING_STATUS.CANCELLED) return 'Lý do hủy từ chủ sân'
-  return 'Ghi chú từ chủ sân'
-}
-
 export function BookingDetailModal({
   show,
   bookingId,
   onClose,
+  onRequestPay,
   onRequestCancel,
+  onBookingExpired,
+  payingBookingId = null,
 }) {
   const {
     data: booking,
@@ -50,9 +50,22 @@ export function BookingDetailModal({
     }
   }
 
+  const handlePayClick = () => {
+    if (booking && typeof onRequestPay === 'function') {
+      onRequestPay(booking)
+    }
+  }
+
   const handleCancelClick = () => {
     if (booking && typeof onRequestCancel === 'function') {
       onRequestCancel(booking)
+    }
+  }
+
+  const handleExpired = () => {
+    refetch()
+    if (typeof onBookingExpired === 'function') {
+      onBookingExpired()
     }
   }
 
@@ -61,6 +74,7 @@ export function BookingDetailModal({
     .join(', ')
 
   const facilityPhone = booking?.facilityPhone || booking?.phone || ''
+  const isPayingThis = Boolean(booking && payingBookingId === booking.id)
 
   return (
     <Modal show={show} onHide={handleClose} centered size="lg">
@@ -102,19 +116,53 @@ export function BookingDetailModal({
               </div>
             </div>
 
-            {/* Lý do từ chối / hủy bởi Owner nếu có */}
-            {booking.decisionNote && (
-              <Alert
-                variant={booking.status === BOOKING_STATUS.REJECTED ? 'danger' : 'warning'}
-                className="mb-0 d-flex align-items-start gap-2"
-              >
-                <AlertTriangle size={18} className="flex-shrink-0 mt-1" />
-                <div>
-                  <div className="fw-semibold small">{getDecisionNoteTitle(booking.status)}</div>
-                  <div className="small mb-0" style={{ whiteSpace: 'pre-line' }}>
-                    {booking.decisionNote}
+            {/* Thông tin hạn thanh toán khi PENDING */}
+            {booking.status === BOOKING_STATUS.PENDING && booking.expiresAt && (
+              <Alert variant="warning" className="mb-0 d-flex align-items-start gap-2">
+                <Timer size={18} className="flex-shrink-0 mt-1" />
+                <div className="small flex-grow-1">
+                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                    <span className="fw-semibold">Chờ thanh toán để xác nhận sân</span>
+                    <CountdownTimer
+                      expiresAt={booking.expiresAt}
+                      onExpire={handleExpired}
+                      prefix="Còn "
+                    />
+                  </div>
+                  <div className="text-dark">
+                    Hạn thanh toán: <strong>{formatDateTime(booking.expiresAt)}</strong>. Nếu quá
+                    hạn chưa thanh toán, đơn sẽ tự động chuyển sang trạng thái hết hạn và giải
+                    phóng khung giờ.
                   </div>
                 </div>
+              </Alert>
+            )}
+
+            {/* Thông tin thanh toán khi đã thanh toán (APPROVED) */}
+            {(booking.paidAt || booking.paymentRef) && (
+              <Alert variant="success" className="mb-0 d-flex align-items-start gap-2">
+                <CheckCircle2 size={18} className="flex-shrink-0 mt-1" />
+                <div className="small">
+                  <div className="fw-semibold mb-1">Đã thanh toán thành công</div>
+                  {booking.paymentRef && (
+                    <div>
+                      Mã giao dịch: <code className="fw-semibold">{booking.paymentRef}</code>
+                    </div>
+                  )}
+                  {booking.paidAt && (
+                    <div>
+                      Thời điểm thanh toán: <strong>{formatDateTime(booking.paidAt)}</strong>
+                    </div>
+                  )}
+                </div>
+              </Alert>
+            )}
+
+            {/* Thông tin hết hạn nếu EXPIRED */}
+            {booking.status === BOOKING_STATUS.EXPIRED && booking.expiresAt && (
+              <Alert variant="secondary" className="mb-0 small py-2 px-3">
+                Đơn đặt sân đã tự động hết hạn vào lúc{' '}
+                <strong>{formatDateTime(booking.expiresAt)}</strong> do chưa hoàn tất thanh toán.
               </Alert>
             )}
 
@@ -212,12 +260,34 @@ export function BookingDetailModal({
         )}
       </Modal.Body>
 
-      <Modal.Footer className="d-flex justify-content-between">
-        <div>
+      <Modal.Footer className="d-flex flex-wrap justify-content-between gap-2">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          {!loading && !error && booking?.canPay === true && typeof onRequestPay === 'function' && (
+            <Button
+              variant="success"
+              onClick={handlePayClick}
+              disabled={isPayingThis}
+              className="d-inline-flex align-items-center gap-1"
+            >
+              {isPayingThis ? (
+                <>
+                  <Spinner animation="border" size="sm" role="status" aria-hidden="true" />
+                  <span>Đang chuyển...</span>
+                </>
+              ) : (
+                <>
+                  <CreditCard size={16} />
+                  <span>Thanh toán ngay</span>
+                </>
+              )}
+            </Button>
+          )}
+
           {!loading && !error && booking?.canCancel === true && typeof onRequestCancel === 'function' && (
             <Button
               variant="outline-danger"
               onClick={handleCancelClick}
+              disabled={isPayingThis}
               className="d-inline-flex align-items-center gap-1"
             >
               <XCircle size={16} />

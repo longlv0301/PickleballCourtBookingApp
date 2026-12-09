@@ -89,7 +89,16 @@ export async function getBookingById(id, config = {}) {
 }
 
 /**
- * Hủy một booking của người dùng hiện tại (khi còn PENDING/APPROVED và chưa đến giờ chơi).
+ * Tạo URL thanh toán qua cổng thanh toán (sandbox) cho booking PENDING còn hạn.
+ * POST /api/bookings/{id}/pay -> 200 ({ bookingId, paymentUrl, expiresAt })
+ */
+export async function payBooking(id, config = {}) {
+  const response = await axiosClient.post(`/bookings/${encodeURIComponent(id)}/pay`, null, config)
+  return response.data
+}
+
+/**
+ * Hủy một booking của người dùng hiện tại (khi còn PENDING và chưa hết hạn).
  * PATCH /api/bookings/{id}/cancel -> 200
  */
 export async function cancelBooking(id, config = {}) {
@@ -101,6 +110,7 @@ const bookingApi = {
   createBooking,
   getMyBookings,
   getBookingById,
+  payBooking,
   cancelBooking,
 }
 

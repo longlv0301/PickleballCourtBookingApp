@@ -19,7 +19,6 @@ export const ROLE_DEFAULT_ROUTE = {
 export const BOOKING_STATUS = {
   PENDING: 'PENDING',
   APPROVED: 'APPROVED',
-  REJECTED: 'REJECTED',
   CANCELLED: 'CANCELLED',
   EXPIRED: 'EXPIRED',
   COMPLETED: 'COMPLETED', // Trạng thái hiển thị phía FE cho APPROVED đã qua giờ (BR-17)
@@ -27,18 +26,13 @@ export const BOOKING_STATUS = {
 
 export const BOOKING_STATUS_CONFIG = {
   [BOOKING_STATUS.PENDING]: {
-    label: 'Chờ duyệt',
+    label: 'Chờ thanh toán',
     bg: 'warning',
     text: 'dark',
   },
   [BOOKING_STATUS.APPROVED]: {
-    label: 'Đã duyệt',
+    label: 'Đã xác nhận',
     bg: 'success',
-    text: 'white',
-  },
-  [BOOKING_STATUS.REJECTED]: {
-    label: 'Từ chối',
-    bg: 'danger',
     text: 'white',
   },
   [BOOKING_STATUS.CANCELLED]: {
@@ -47,7 +41,7 @@ export const BOOKING_STATUS_CONFIG = {
     text: 'white',
   },
   [BOOKING_STATUS.EXPIRED]: {
-    label: 'Quá hạn',
+    label: 'Hết hạn',
     bg: 'light',
     text: 'secondary',
     className: 'border',
@@ -117,7 +111,8 @@ export const OPENING_HOUR = 6
 export const CLOSING_HOUR = 22
 export const MIN_BOOKING_HOURS = 1
 export const MAX_BOOKING_HOURS = 3
-export const MAX_PENDING_BOOKINGS = 5
+export const MAX_PENDING_BOOKINGS = 2
+export const PAYMENT_HOLD_MINUTES = 10
 export const MAX_DATE_RANGE_DAYS = 366
 
 export const TIME_SLOTS = Array.from(
@@ -144,9 +139,11 @@ export const ERROR_CODES = {
   NOT_FOUND: 'NOT_FOUND',
   EMAIL_EXISTS: 'EMAIL_EXISTS',
   BOOKING_OVERLAP: 'BOOKING_OVERLAP',
+  BOOKING_EXPIRED: 'BOOKING_EXPIRED',
   COURT_NOT_BOOKABLE: 'COURT_NOT_BOOKABLE',
   TOO_MANY_PENDING: 'TOO_MANY_PENDING',
   INVALID_BOOKING_STATE: 'INVALID_BOOKING_STATE',
+  INVALID_PAYMENT_SIGNATURE: 'INVALID_PAYMENT_SIGNATURE',
   HAS_BOOKINGS: 'HAS_BOOKINGS',
   OWNER_HAS_ACTIVE_DATA: 'OWNER_HAS_ACTIVE_DATA',
 }
