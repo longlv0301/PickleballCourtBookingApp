@@ -2,8 +2,15 @@ package project.group7.mock;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.data.web.config.EnableSpringDataWebSupport;
+import project.group7.mock.config.RsaKeyProperties;
+
+import static org.springframework.data.web.config.EnableSpringDataWebSupport.PageSerializationMode.VIA_DTO;
 
 @SpringBootApplication
+@EnableConfigurationProperties(RsaKeyProperties.class)
+@EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO)
 public class MockApplication {
 
 	public static void main(String[] args) {
