@@ -9,8 +9,8 @@ Tài liệu dự án · Mock Project · Nhóm 3 người (2 backend, 1 frontend)
 Hệ thống web quản lý sân pickleball:
 
 * Khách có thể duyệt và tìm kiếm các sân.  
-* Người dùng có thể đăng ký/đăng nhập để đặt sân và hủy đặt sân.  
-* Chủ sân quản lý các sân (trong khu vực của mình) và xét duyệt yêu cầu đặt sân (trạng thái: CHỜ DUYỆT → ĐÃ DUYỆT/TỪ CHỐI; người đặt có thể hủy → ĐÃ HỦY; hệ thống tự chuyển sang QUÁ HẠN khi đến giờ bắt đầu mà booking chưa được xử lý; chi tiết ở mục 4\)  
+* Người dùng có thể đăng ký/đăng nhập để đặt sân, thanh toán trực tuyến và hủy đơn đang chờ thanh toán.  
+* Chủ sân quản lý cơ sở và các sân (trong khu vực của mình), theo dõi danh sách và lịch sử đặt sân. Hệ thống tự động xác nhận đơn đặt sân khi người chơi thanh toán thành công trong vòng 10 phút (trạng thái: `PENDING` → `APPROVED`; người đặt có thể hủy khi còn `PENDING` → `CANCELLED`; quá 10 phút chưa thanh toán hệ thống tự chuyển `EXPIRED`; chi tiết ở mục 4).  
 * Admin quản lý tài khoản: xem danh sách user, khóa/mở khóa, tạo hoặc cấp role OWNER, tìm kiếm và lọc theo role  
 * Hệ thống sẽ kiểm tra sự trùng lặp thời gian khi thực hiện đặt sân.
 
@@ -27,25 +27,25 @@ Người chơi không biết sân nào, khung giờ nào còn trống nên phả
 ### **1.4 Mục tiêu**
 
 * Cho phép người chơi xem sân và đặt khung giờ trực tuyến.  
-* Cho phép chủ sân (Owner) quản lý cơ sở, sân, giá và duyệt các lượt đặt thuộc cơ sở của mình.  
+* Cho phép chủ sân (Owner) quản lý cơ sở, sân, giá và theo dõi lịch đặt, thống kê thuộc cơ sở của mình; hệ thống tự động xác nhận booking khi người chơi thanh toán thành công qua cổng thanh toán.  
 * Cho phép quản trị viên (Admin) quản lý tài khoản: tạo chủ sân, đổi role, khóa/mở khóa.  
 * Tự động ngăn đặt trùng giờ và ngăn chủ sân thao tác trên dữ liệu của chủ sân khác.  
 * Đáp ứng đầy đủ yêu cầu bắt buộc của mock project: xác thực, CRUD chính, danh sách \+ trang chi tiết, search \+ filter/sort, phân quyền, validation cả hai phía, các trạng thái loading/empty/error/success và quy trình Git đúng chuẩn.
 
 ### **1.5 Phạm vi**
 
-**Trong phạm vi:** quản lý tài khoản, quản lý cơ sở và sân, xem sân, đặt sân có kiểm tra trùng giờ, duyệt booking theo chủ sân.
+**Trong phạm vi:** quản lý tài khoản, quản lý cơ sở và sân, xem sân, đặt sân có kiểm tra trùng giờ, thanh toán online qua cổng thanh toán (môi trường sandbox) và tự động xác nhận booking.
 
-**Ngoài phạm vi (có thể làm điểm cộng):** thanh toán online, thông báo realtime, đăng ký chủ sân tự động có kiểm duyệt, ứng dụng mobile. Danh sách điểm cộng đầy đủ (bản đồ, đề xuất sân, đánh giá sân, hot pick, ...) được gom một chỗ ở mục 16\.
+**Ngoài phạm vi (có thể làm điểm cộng):** thông báo realtime, đăng ký chủ sân tự động có kiểm duyệt, ứng dụng mobile. Danh sách điểm cộng đầy đủ (bản đồ, đề xuất sân, đánh giá sân, hot pick, ...) được gom một chỗ ở mục 16\.
 
 ## **2\. Các vai trò và phân quyền**
 
 | Vai trò | Mô tả | Quyền hạn chính |
 | :---- | :---- | :---- |
 | Guest | Chưa đăng nhập | Xem danh sách và chi tiết sân, cơ sở, search/filter/sort, xem lịch trống, đăng ký, đăng nhập |
-| User (Người chơi) | Người chơi đã đăng ký | Mọi quyền của Guest, cộng thêm: tạo booking, xem và hủy booking của mình, sửa hồ sơ |
-| Owner (Chủ sân) | Chủ một hoặc nhiều cơ sở, do Admin cấp | Mọi quyền của User, cộng thêm: CRUD cơ sở và sân của mình, xem và duyệt/từ chối booking thuộc sân của mình, xem thống kê của mình |
-| Admin (Quản trị) | Quản trị nền tảng | Mọi quyền của User, cộng thêm: quản lý tài khoản (xem, tìm kiếm, tạo Owner, đổi role, khóa/mở khóa). Không duyệt booking và không sửa sân của Owner |
+| User (Người chơi) | Người chơi đã đăng ký | Mọi quyền của Guest, cộng thêm: tạo booking, thanh toán booking, xem và hủy booking đang PENDING của mình, sửa hồ sơ |
+| Owner (Chủ sân) | Chủ một hoặc nhiều cơ sở, do Admin cấp | Mọi quyền của User, cộng thêm: CRUD cơ sở và sân của mình, xem danh sách và lịch sử booking thuộc sân của mình (chỉ xem), xem thống kê của mình |
+| Admin (Quản trị) | Quản trị nền tảng | Mọi quyền của User, cộng thêm: quản lý tài khoản (xem, tìm kiếm, tạo Owner, đổi role, khóa/mở khóa). Không thao tác trên cơ sở, sân hay booking của Owner |
 
 Trong database chỉ có 3 role: USER, OWNER, ADMIN. Guest là người chưa đăng nhập, không phải role được lưu.
 
@@ -54,10 +54,9 @@ Trong database chỉ có 3 role: USER, OWNER, ADMIN. Guest là người chưa đ
 | Chức năng | Guest | User | Owner | Admin |
 | :---- | :---- | :---- | :---- | :---- |
 | Xem, tìm kiếm, lọc sân | ✓ | ✓ | ✓ | ✓ |
-| Đặt, xem, hủy booking của mình | — | ✓ | ✓ | ✓ |
-| Xem lịch sử booking | — | Của mình | Của mình; thêm lịch sử theo sân của mình | Của mình |
+| Đặt, thanh toán, xem, hủy (khi PENDING) booking của mình | — | ✓ | ✓ | ✓ |
+| Xem danh sách & lịch sử booking | — | Của mình | Của mình; thêm booking theo sân của mình (chỉ xem) | Của mình |
 | CRUD cơ sở và sân | — | — | Chỉ của mình | — |
-| Xem và duyệt booking của sân | — | — | Chỉ của mình | — |
 | Quản lý tài khoản | — | — | — | ✓ |
 | Thống kê | — | — | Của mình | Tổng quan (tùy chọn) |
 
@@ -87,24 +86,25 @@ Trong database chỉ có 3 role: USER, OWNER, ADMIN. Guest là người chưa đ
 
 ### **3.3 Đặt sân (Booking)**
 
-* FR-B1: User chọn sân, ngày, giờ bắt đầu, giờ kết thúc rồi gửi booking.  
-* FR-B2: Hệ thống từ chối booking nếu trùng với booking PENDING hoặc APPROVED khác trên cùng sân và cùng ngày.  
+* FR-B1: User chọn sân, ngày, giờ bắt đầu, giờ kết thúc rồi gửi booking. Sau khi gửi, hệ thống hiển thị thông báo yêu cầu thanh toán kèm đồng hồ đếm ngược 10 phút. 
+* FR-B2: Hệ thống từ chối booking nếu khung giờ trùng với booking PENDING (còn trong thời hạn thanh toán) hoặc APPROVED khác trên cùng sân và cùng ngày.
 * FR-B3: Hệ thống tính tổng tiền bằng giá theo giờ nhân với số giờ.  
-* FR-B4: Booking mới có trạng thái PENDING.  
-* FR-B5: User xem lịch sử đặt sân của mình (mọi trạng thái, gồm cả booking đã qua giờ), lọc theo trạng thái và khoảng ngày, sắp xếp mới nhất trước.  
-* FR-B6: User hủy được booking của mình khi còn PENDING hoặc APPROVED và chưa đến giờ chơi.  
+* FR-B4: Booking mới có trạng thái PENDING (chờ thanh toán) trong tối đa 10 phút kể từ lúc gửi (không vượt quá giờ bắt đầu chơi). Trong thời gian này, khung giờ được giữ chỗ cho user đó và không thể được đặt bởi người khác.
+* FR-B5: User xem lịch sử đặt sân của mình (mọi trạng thái, gồm cả booking đã qua giờ), lọc theo trạng thái và khoảng ngày, sắp xếp mới nhất trước. Trạng thái gồm PENDING, APPROVED, CANCELLED (user hủy khi còn PENDING hoặc hệ thống hủy khi user bị khóa), EXPIRED (tự động hết hạn do quá hạn thanh toán). 
+* FR-B6: Khi booking còn PENDING và chưa hết hạn, user có thể thanh toán qua cổng thanh toán để chuyển sang APPROVED, hoặc tự hủy (CANCELLED) để giải phóng khung giờ ngay. Khi đã APPROVED, không ai được hủy booking.
 * FR-B7 (Owner): Xem các booking thuộc sân của cơ sở mình, lọc theo trạng thái, cơ sở, sân và ngày.  
-* FR-B8 (Owner): Duyệt (approve) hoặc từ chối (reject) booking đang PENDING thuộc sân của mình và chưa qua giờ bắt đầu; từ chối bắt buộc kèm ghi chú lý do.  
-* FR-B9: User xem chi tiết một booking của mình (sân, cơ sở, địa chỉ, ngày giờ, tổng tiền, trạng thái, ghi chú, lý do từ chối hoặc hủy nếu có). Chi tiết hiển thị dạng modal hoặc drawer ngay trong trang My Bookings, không thêm route mới.  
+* FR-B8: Hệ thống tự động xử lý trạng thái booking, Owner không duyệt hay từ chối thủ công:
+  * Nếu user thanh toán thành công qua cổng thanh toán trước khi hết hạn: webhook/callback xác thực hợp lệ, booking tự động chuyển sang APPROVED, sân được đặt thành công.
+  * Nếu quá hạn mà user chưa thanh toán: booking tự động chuyển sang EXPIRED, khung giờ trở lại trạng thái trống và có thể được đặt lại.
+* FR-B9: User xem chi tiết một booking của mình (sân, cơ sở, địa chỉ, ngày giờ, tổng tiền, trạng thái, ghi chú, hạn thanh toán hoặc thời điểm/mã giao dịch thanh toán nếu có). Chi tiết hiển thị dạng modal hoặc drawer ngay trong trang My Bookings, không thêm route mới.  
 * FR-B10 (Owner): Owner xem lịch sử đặt sân của từng sân thuộc cơ sở mình. Danh sách gồm mọi trạng thái, lọc theo trạng thái và khoảng ngày, sắp xếp theo ngày. Mỗi dòng hiển thị người đặt (họ tên, SĐT), khung giờ, tổng tiền, trạng thái.  
-* FR-B11 (Owner): Hủy booking đã APPROVED sắp tới (ví dụ do sự cố sân), kèm ghi chú lý do bắt buộc (BR-18).
 
 ### **3.4 Quản lý tài khoản (Admin)**
 
 * FR-U1: Xem danh sách tài khoản có tìm kiếm (tên, email), lọc theo role và trạng thái, phân trang.  
 * FR-U2: Tạo tài khoản OWNER (hoặc USER) với mật khẩu khởi tạo.  
 * FR-U3: Đổi role giữa USER và OWNER. Không đổi OWNER sang USER khi Owner còn dữ liệu đang hoạt động (BR-20).  
-* FR-U4: Khóa hoặc mở khóa tài khoản (hệ quả với booking theo BR-21).  
+* FR-U4: Khóa hoặc mở khóa tài khoản (hệ quả với booking theo BR14).  
 * FR-U5: Admin không thể khóa hoặc đổi role của chính mình.
 
 ### **3.5 Dashboard (tùy chọn)**
@@ -125,46 +125,52 @@ Trong database chỉ có 3 role: USER, OWNER, ADMIN. Guest là người chưa đ
 
 Các giá trị dưới đây là đề xuất, nhóm có thể điều chỉnh.
 
-* BR-1: Giờ mở cửa 06:00–22:00. Booking phải nằm trong khoảng này.  
-* BR-2: Đặt theo block 1 giờ (bắt đầu và kết thúc đúng giờ chẵn). Tối thiểu 1 giờ, tối đa 3 giờ mỗi booking.  
-* BR-3: Ngày đặt không được ở quá khứ; nếu là hôm nay thì giờ bắt đầu phải ở tương lai (theo múi giờ của BR-23).  
-* BR-4: Giờ kết thúc phải sau giờ bắt đầu.  
-* BR-5: Hai booking cùng sân, cùng ngày không được chồng lấn khi trạng thái là PENDING hoặc APPROVED. Booking REJECTED, CANCELLED và EXPIRED giải phóng khung giờ.  
-* BR-6: Chỉ sân ACTIVE thuộc cơ sở ACTIVE mới đặt được. Sân MAINTENANCE (của cơ sở ACTIVE) vẫn hiển thị nhưng không đặt được; sân của cơ sở INACTIVE bị ẩn khỏi danh sách công khai.  
-* BR-7: User chỉ hủy được booking của chính mình. Hệ thống không xử lý thanh toán nên không có quy tắc hoàn tiền.  
-* BR-8: Chỉ Owner của cơ sở chứa sân đó mới được chuyển booking sang APPROVED hoặc REJECTED, và chỉ từ trạng thái PENDING và khi chưa qua giờ bắt đầu. Admin không duyệt booking.  
-* BR-9: Tổng tiền do backend tính và lưu vào booking lúc tạo, nên việc đổi giá sau này không ảnh hưởng booking cũ.  
-* BR-10: Owner chỉ thao tác trên cơ sở, sân và booking thuộc cơ sở của mình. Vi phạm trả về 403\.  
-* BR-11: Không xóa cơ sở hoặc sân đã có booking (trả 409); thay vào đó chuyển sang INACTIVE hoặc MAINTENANCE. Phạm vi chính xác của quy tắc này nêu ở BR-25.  
-* BR-12: Đăng ký công khai chỉ tạo role USER. Tài khoản OWNER do Admin tạo hoặc nâng role.  
-* BR-13: Tài khoản LOCKED không đăng nhập được và token cũ cũng ngừng hiệu lực (trạng thái được kiểm tra ở mỗi request, xem BR-26). Admin không được khóa hoặc đổi role của chính mình.  
-* BR-14: Đã được thay bằng BR-21 (xem bên dưới).  
-* BR-15: Booking không bị xóa khỏi hệ thống. CANCELLED, REJECTED và EXPIRED vẫn được giữ trong lịch sử.  
-* BR-16: Owner chỉ xem được lịch sử của sân thuộc cơ sở mình (sai thì trả 403). User chỉ xem lịch sử booking của chính mình.  
-* BR-17: Booking PENDING tự chuyển sang EXPIRED khi đến giờ bắt đầu (job chạy định kỳ, ví dụ 5 phút một lần), khung giờ được giải phóng. Owner không duyệt hoặc từ chối booking đã qua giờ bắt đầu (trả 409). Booking APPROVED đã qua giờ không cần trạng thái mới; frontend hiển thị Đã hoàn thành dựa trên ngày giờ.  
-* BR-18: Owner chỉ được chuyển APPROVED sang CANCELLED cho booking sắp tới (chưa qua giờ bắt đầu). Từ chối và hủy bởi Owner bắt buộc có ghi chú lý do (cột decision\_note), hiển thị cho User.  
-* BR-19: Chuyển sân sang MAINTENANCE hoặc cơ sở sang INACTIVE chỉ chặn đặt mới; booking đã có giữ nguyên. Giao diện Owner cảnh báo số booking sắp tới bị ảnh hưởng, Owner tự xử lý bằng BR-18.  
-* BR-20: Không đổi role OWNER sang USER khi Owner còn cơ sở ACTIVE hoặc booking PENDING/APPROVED sắp tới thuộc sân của họ (trả 409, mã OWNER\_HAS\_ACTIVE\_DATA).  
-* BR-21 (thay BR-14): Khóa Owner thì cơ sở của họ bị ẩn khỏi danh sách công khai, booking hiện có giữ nguyên (booking PENDING sẽ tự chuyển EXPIRED theo BR-17). Khóa User thì booking PENDING sắp tới của họ chuyển CANCELLED, booking APPROVED giữ nguyên.  
-* BR-22: Owner không được đặt sân thuộc cơ sở của chính mình (403). Mỗi User tối đa 5 booking PENDING cùng lúc (trả 409, mã TOO\_MANY\_PENDING); con số do nhóm chọn.  
-* BR-23: Toàn hệ thống dùng múi giờ Asia/Ho\_Chi\_Minh (cấu hình Jackson, Hibernate và JVM). Mọi chỗ lấy thời gian hiện tại đều đi qua một Clock bean để kiểm thử được.  
-* BR-24: Kiểm tra trùng giờ bắt buộc chạy sau khi khóa pessimistic dòng court (hoặc dùng ràng buộc loại trừ trên PostgreSQL); phải có test hai request đồng thời, kỳ vọng một thành công, một trả 409\.  
-* BR-25: Không xóa cơ sở hoặc sân đã có bất kỳ booking nào, kể cả CANCELLED, REJECTED, EXPIRED (trả 409, mã HAS\_BOOKINGS). Không xóa cơ sở còn sân. Nếu muốn xóa mềm, có thể bổ sung trạng thái ARCHIVED cho cơ sở và sân (nhóm quyết định; mặc định là xóa thật có chặn).  
-* BR-26: Role và status của người dùng luôn được đọc từ database ở mỗi request, không tin claim trong token. Frontend gọi GET /users/me khi mở app để làm mới user và role.
+* BR1: Giờ mở cửa 06:00–22:00. Booking phải nằm trong khoảng này.
+* BR2: Đặt theo block 1 giờ (bắt đầu và kết thúc đúng giờ chẵn). Tối thiểu 1 giờ, tối đa 3 giờ mỗi booking.
+* BR3: Ngày đặt không được ở quá khứ; nếu là hôm nay thì giờ bắt đầu phải ở tương lai (theo múi giờ của BR-22).
+* BR4: Giờ kết thúc phải sau giờ bắt đầu.
+* BR5: Hai booking cùng sân, cùng ngày không được chồng lấn khi trạng thái là PENDING (còn trong thời hạn thanh toán) hoặc APPROVED. Booking EXPIRED và CANCELLED giải phóng khung giờ ngay khi chuyển trạng thái.
+* BR6: Chỉ sân ACTIVE thuộc cơ sở ACTIVE mới đặt được. Sân MAINTENANCE (của cơ sở ACTIVE) vẫn hiển thị nhưng không đặt được; sân của cơ sở INACTIVE bị ẩn khỏi danh sách công khai.
+* BR7: User chỉ xem, thanh toán và hủy (khi còn PENDING và chưa hết hạn) booking của chính mình. Booking đã APPROVED không thể hủy, nên không có quy tắc hoàn tiền trong hệ thống.
+* BR8: Booking chuyển PENDING → APPROVED chỉ khi chủ booking thanh toán thành công trước thời điểm expires_at. Owner và Admin không duyệt hay từ chối booking.
+* BR9: Tổng tiền do backend tính và lưu vào booking lúc tạo, nên việc đổi giá sau này không ảnh hưởng booking cũ.
+* BR10: Owner chỉ thao tác trên cơ sở, sân và booking thuộc cơ sở của mình. Vi phạm trả về 403.
+* BR11: Không xóa cơ sở hoặc sân đã có booking (trả 409); thay vào đó chuyển sang INACTIVE hoặc MAINTENANCE. Phạm vi chính xác của quy tắc này nêu ở BR-24.
+* BR12: Đăng ký công khai chỉ tạo role USER. Tài khoản OWNER do Admin tạo hoặc nâng role.
+* BR13: Tài khoản LOCKED không đăng nhập được và token cũ cũng ngừng hiệu lực (trạng thái được kiểm tra ở mỗi request, xem BR-25). Admin không được khóa hoặc đổi role của chính mình.
+* BR14: Khóa Owner thì cơ sở của họ bị ẩn khỏi danh sách công khai, booking hiện có giữ nguyên (booking PENDING tự chuyển EXPIRED theo BR-17). Khóa User thì booking PENDING của họ chuyển CANCELLED (hủy bởi hệ thống), booking APPROVED giữ nguyên.
+* BR15: Booking không bị xóa khỏi hệ thống. CANCELLED và EXPIRED vẫn được giữ trong lịch sử.
+* BR16: Owner chỉ xem được lịch sử của sân thuộc cơ sở mình (sai thì trả 403). User chỉ xem lịch sử booking của chính mình.
+* BR17: Khi tạo, booking PENDING có expires_at = min(created_at + 10 phút, thời điểm bắt đầu booking) (hằng số 10 phút cấu hình được, tính bằng Clock bean) để đảm bảo không thể thanh toán sau khi đã qua giờ bắt đầu.
+  * Job chạy định kỳ (ví dụ 30 giây đến 1 phút một lần) chuyển PENDING quá hạn sang EXPIRED và giải phóng khung giờ.
+  * Không chỉ dựa vào job: mọi truy vấn kiểm tra trùng giờ và mọi yêu cầu thanh toán/hủy đều coi booking có now ≥ expires_at là đã hết hạn. Thanh toán booking hết hạn trả 409, mã BOOKING_EXPIRED.
+  * Booking APPROVED đã qua giờ không cần trạng thái mới; frontend hiển thị Đã hoàn thành dựa trên ngày giờ.
+* BR18 (bỏ): Sau khi APPROVED, không ai (User, Owner, Admin) được hủy booking. Cột decision_note và ghi chú lý do từ chối/hủy không còn được dùng.
+* BR19: Chuyển sân sang MAINTENANCE hoặc cơ sở sang INACTIVE chỉ chặn đặt mới; booking đã có giữ nguyên, booking PENDING còn hạn vẫn thanh toán được. Vì Owner không hủy được booking APPROVED, giao diện Owner cảnh báo số booking sắp tới bị ảnh hưởng và Owner tự liên hệ người đặt ngoài hệ thống.
+* BR20: Không đổi role OWNER sang USER khi Owner còn cơ sở ACTIVE hoặc booking PENDING/APPROVED sắp tới thuộc sân của họ (trả 409, mã OWNER_HAS_ACTIVE_DATA).
+* BR21: Owner không được đặt sân thuộc cơ sở của chính mình (403). Mỗi User tối đa 2 booking PENDING cùng lúc (trả 409, mã TOO_MANY_PENDING). Vì PENDING nay giữ chỗ thật, nên nên giảm từ 5; con số do nhóm chọn.
+* BR22: Toàn hệ thống dùng múi giờ Asia/Ho_Chi_Minh (cấu hình Jackson, Hibernate và JVM). Mọi chỗ lấy thời gian hiện tại, gồm cả tính expires_at, đều đi qua một Clock bean để kiểm thử được.
+* BR23: Kiểm tra trùng giờ bắt buộc chạy sau khi khóa pessimistic dòng court (hoặc dùng ràng buộc loại trừ trên PostgreSQL); phải có test hai request đồng thời, kỳ vọng một thành công, một trả 409. Thanh toán phải khóa dòng booking và kiểm tra status = PENDING và now < expires_at trong cùng transaction, để thanh toán và job hết hạn chạy đồng thời thì chỉ một bên thắng; cần test cho tình huống này.
+* BR24: Không xóa cơ sở hoặc sân đã có bất kỳ booking nào, kể cả CANCELLED, EXPIRED (trả 409, mã HAS_BOOKINGS). Không xóa cơ sở còn sân. Nếu muốn xóa mềm, có thể bổ sung trạng thái ARCHIVED cho cơ sở và sân (nhóm quyết định; mặc định là xóa thật có chặn).
+* BR25: Role và status của người dùng luôn được đọc từ database ở mỗi request, không tin claim trong token. Frontend gọi GET /users/me khi mở app để làm mới user và role.
+* BR26: Thanh toán booking qua cổng thanh toán thật (môi trường sandbox như VNPay / MoMo / SePay).
+  * Endpoint tạo thanh toán trả về URL chuyển hướng sang cổng thanh toán với thời hạn khớp expires_at; số tiền thanh toán bằng đúng total_price của booking (BR9).
+  * Khi cổng thanh toán gọi webhook/IPN xác nhận kết quả, backend bắt buộc xác thực chữ ký (signature/HMAC), kiểm tra số tiền, khóa dòng booking và kiểm tra status = PENDING, now < expires_at trong cùng transaction; nếu hợp lệ thì lưu mã giao dịch (payment_ref), paid_at và chuyển booking sang APPROVED.
+  * Xử lý webhook phải idempotent: cổng thanh toán gửi lặp cùng mã giao dịch không tạo giao dịch thứ hai và không đổi kết quả.
+  * Thanh toán thất bại hoặc bị hủy trên cổng thanh toán thì booking vẫn PENDING đến khi hết hạn (user có thể thử thanh toán lại hoặc tự hủy theo BR7).
+
 
 **Vòng đời trạng thái booking**
 
 | Từ | Sang | Do ai thực hiện |
 | :---- | :---- | :---- |
 | (mới) | PENDING | User tạo booking |
-| PENDING | APPROVED | Owner của cơ sở duyệt (chưa qua giờ bắt đầu) |
-| PENDING | REJECTED | Owner của cơ sở từ chối, kèm lý do |
-| PENDING | EXPIRED | Hệ thống, khi đến giờ bắt đầu (BR-17) |
-| PENDING / APPROVED | CANCELLED | User hủy (BR-7) |
-| APPROVED | CANCELLED | Owner hủy, kèm lý do (BR-18) |
-| PENDING | CANCELLED | Hệ thống, khi User bị khóa (BR-21) |
+| PENDING | APPROVED | Hệ thống, sau khi webhook cổng thanh toán xác nhận thành công trước expires_at (BR8, BR26) |
+| PENDING | EXPIRED | Hệ thống, khi quá hạn (now ≥ expires_at) mà User chưa thanh toán (BR17) |
+| PENDING | CANCELLED | User tự hủy trước expires_at (BR7) |
+| PENDING | CANCELLED | Hệ thống, khi User bị khóa (BR14) |
 
-Enum BookingStatus gồm PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED. EXPIRED, REJECTED và CANCELLED đều giải phóng khung giờ.
+Enum BookingStatus gồm PENDING, APPROVED, CANCELLED, EXPIRED. EXPIRED và CANCELLED đều giải phóng khung giờ. APPROVED là trạng thái cuối: không ai được hủy (BR-18 đã bỏ), và booking đã qua giờ vẫn là APPROVED, frontend hiển thị Đã hoàn thành dựa trên ngày giờ. 
 
 ## **5\. Kiến trúc hệ thống**
 
@@ -187,11 +193,11 @@ Enum BookingStatus gồm PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED. EXPIRE
 Dùng JUnit 5 và MockMvc (với H2 hoặc Testcontainers). Các test bắt buộc:
 
 * Trùng giờ booking (kể cả trường hợp chạm đầu mút, ví dụ 18:00 đến 20:00 và 20:00 đến 22:00 không trùng).  
-* Hai request đặt cùng khung giờ chạy đồng thời: một thành công, một trả 409 (BR-24).  
+* Hai request đặt cùng khung giờ chạy đồng thời: một thành công, một trả 409 (BR23).  
 * Owner A truy cập cơ sở, sân, booking, lịch sử sân của Owner B: kỳ vọng 403\.  
-* Token của tài khoản bị khóa bị từ chối ngay (BR-13, BR-26).  
-* Hủy booking của chính mình và hủy booking của người khác (403); hủy booking đã qua giờ bị từ chối.  
-* Job hết hạn PENDING (BR-17) và việc Owner không duyệt được booking đã qua giờ.  
+* Token của tài khoản bị khóa bị từ chối ngay (BR13, BR25).  
+* Hủy booking PENDING của chính mình thành công (giải phóng slot ngay); hủy booking APPROVED hoặc đã hết hạn bị từ chối (409); hủy/thanh toán booking của người khác bị từ chối (403).  
+* Job hết hạn PENDING theo expires\_at (BR17 với Clock bean); webhook thanh toán (xác thực chữ ký, idempotent, quá hạn trả 409 BOOKING\_EXPIRED, và race condition giữa webhook thanh toán và job hết hạn theo BR23).  
 * Validation ở các endpoint chính.
 
 Test quyền sở hữu được viết ngay trong các giai đoạn 2 đến 4 (mục 14), không dồn vào cuối.
@@ -268,9 +274,11 @@ Hệ thống có 5 bảng: users, facilities, court\_types, courts, bookings.
 | start\_time | TIME | NOT NULL |
 | end\_time | TIME | NOT NULL, CHECK end\_time \> start\_time |
 | total\_price | DECIMAL(10,0) | NOT NULL |
-| status | VARCHAR(20) | NOT NULL, PENDING / APPROVED / REJECTED / CANCELLED / EXPIRED |
+| status | VARCHAR(20) | NOT NULL, PENDING / APPROVED / CANCELLED / EXPIRED |
 | note | VARCHAR(255) |  |
-| decision\_note | VARCHAR(255) | Lý do từ chối hoặc hủy bởi Owner |
+| expires\_at | DATETIME | NOT NULL |
+| paid\_at | DATETIME | NULL |
+| payment\_ref  | VARCHAR(100) | NULL, UNIQUE |
 | created\_at | DATETIME | NOT NULL, mặc định now |
 | updated\_at | DATETIME | NOT NULL, mặc định now (thời điểm đổi trạng thái gần nhất) |
 
@@ -278,7 +286,7 @@ Hệ thống có 5 bảng: users, facilities, court\_types, courts, bookings.
 
 Ghi chú thiết kế:
 
-* Mọi khóa ngoại dùng ON DELETE RESTRICT, khớp BR-11 và BR-25.  
+* Mọi khóa ngoại dùng ON DELETE RESTRICT, khớp BR11 và BR24.  
 * Email được cắt khoảng trắng và chuyển chữ thường trước khi lưu vì PostgreSQL phân biệt hoa thường.  
 * image\_url chỉ nhập URL ảnh; thiếu thì dùng ảnh mặc định. Tải ảnh lên là điểm cộng.  
 * Danh sách quận lấy qua GET /facilities/districts để bộ lọc và form chọn cùng một nguồn, tránh lệch tên (Quận 1, District 1, Q1).  
@@ -300,6 +308,7 @@ users (USER)  1 ──\< n bookings   n \>── 1 courts
 * UNIQUE index trên users.email.  
 * Index trên facilities.owner\_id, courts.facility\_id và courts.court\_type\_id để lọc theo chủ sân, cơ sở và loại sân.  
 * Composite index trên bookings (court\_id, booking\_date, status) để tăng tốc kiểm tra trùng giờ, truy vấn lịch trống và lịch sử của từng sân.  
+* Composite index trên bookings (status, expires\_at) để tăng tốc job quét booking PENDING quá hạn.  
 * Composite index trên bookings (user\_id, booking\_date) cho trang My Bookings.
 
 ### **6.4 Dữ liệu mẫu (để demo)**
@@ -308,7 +317,7 @@ users (USER)  1 ──\< n bookings   n \>── 1 courts
 * 3 loại sân: Indoor, Outdoor, Premium.  
 * 3 cơ sở ACTIVE: Owner 1 có 2 cơ sở ở hai quận khác nhau, Owner 2 có 1 cơ sở; thêm 1 cơ sở INACTIVE để demo việc bị ẩn khỏi danh sách công khai.  
 * 8 sân phân bổ vào các cơ sở với mức giá khác nhau, trong đó có 1 sân MAINTENANCE.  
-* 10 booking với đủ các trạng thái (PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED), thuộc nhiều sân của cả hai Owner, gồm vài booking đã qua ngày để demo trang lịch sử, trang Owner, bộ lọc và My Bookings.  
+* 10 booking với đủ các trạng thái (PENDING, APPROVED, CANCELLED, EXPIRED), thuộc nhiều sân của cả hai Owner, gồm vài booking đã qua ngày để demo trang lịch sử, trang Owner, bộ lọc và My Bookings (booking APPROVED mẫu có sẵn paid\_at và payment\_ref).  
 * Ngày của booking mẫu được sinh theo ngày tương đối (hôm nay cộng n ngày), không ghi ngày cố định, để dữ liệu không thành quá khứ và bị job hết hạn xử lý.  
 * Tên quận và địa chỉ trong dữ liệu seed dùng địa danh Việt Nam.
 
@@ -335,7 +344,9 @@ Base path: /api. Mọi body đều là JSON. Endpoint cần đăng nhập yêu c
 | POST | /bookings | User, Owner, Admin | Tạo booking | 201 |
 | GET | /bookings/me | User, Owner, Admin | Booking của mình (status, page, size, fromDate, toDate, sort) | 200 |
 | GET | /bookings/{id} | Chủ booking | Chi tiết một booking của mình | 200 |
-| PATCH | /bookings/{id}/cancel | Chủ booking | Hủy booking của mình | 200 |
+| POST | /bookings/{id}/pay | Chủ booking | Tạo URL thanh toán qua cổng thanh toán cho booking PENDING còn hạn | 200 |
+| PATCH | /bookings/{id}/cancel | Chủ booking | Hủy booking của mình khi còn PENDING (chưa hết hạn) | 200 |
+| POST | /payments/webhook | Public (xác thực chữ ký cổng thanh toán) | Nhận kết quả thanh toán (IPN/callback) từ cổng thanh toán, tự động chuyển APPROVED (hoặc GET tùy cổng thanh toán) | 200 |
 | GET | /owner/facilities | Owner | Cơ sở của mình | 200 |
 | GET | /owner/facilities/{id} | Owner (của mình) | Chi tiết một cơ sở của mình (kể cả INACTIVE) | 200 |
 | POST | /owner/facilities | Owner | Tạo cơ sở | 201 |
@@ -348,7 +359,6 @@ Base path: /api. Mọi body đều là JSON. Endpoint cần đăng nhập yêu c
 | DELETE | /owner/courts/{id} | Owner (của mình) | Xóa sân (chặn nếu đã có bất kỳ booking nào, 409 HAS\_BOOKINGS) | 204 |
 | GET | /owner/courts/{id}/bookings | Owner (của mình) | Lịch sử booking của một sân (status, fromDate, toDate, sort, page, size) | 200 |
 | GET | /owner/bookings | Owner | Booking thuộc sân của mình (status, facilityId, courtId, page, size, fromDate, toDate) | 200 |
-| PATCH | /owner/bookings/{id}/status | Owner (của mình) | Duyệt, từ chối hoặc hủy: status nhận APPROVED, REJECTED, CANCELLED; body có thêm decisionNote (bắt buộc khi REJECTED hoặc CANCELLED) | 200 |
 | GET | /owner/stats | Owner | Thống kê của mình (tùy chọn) | 200 |
 | GET | /admin/users | Admin | Danh sách tài khoản (keyword, role, status, page, size) | 200 |
 | POST | /admin/users | Admin | Tạo tài khoản OWNER hoặc USER | 201 |
@@ -413,13 +423,25 @@ Quy ước tham số:
 
 // Response 201  
 { "id": 15, "courtId": 3, "courtName": "Sân C3", "bookingDate": "2026-12-05",  
-  "startTime": "18:00", "endTime": "20:00", "totalPrice": 300000, "status": "PENDING" }  
+  "startTime": "18:00", "endTime": "20:00", "totalPrice": 300000, "status": "PENDING",  
+  "expiresAt": "2026-12-05T17:10:00+07:00" }  
+**POST /api/bookings/15/pay**
+
+// Response 200  
+{ "bookingId": 15, "paymentUrl": "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?...",  
+  "expiresAt": "2026-12-05T17:10:00+07:00" }  
+**POST /api/payments/webhook** (cổng thanh toán gọi về backend, xác thực chữ ký HMAC)
+
+// Request (cấu trúc cụ thể theo cổng thanh toán VNPay / MoMo / SePay)  
+{ "bookingId": 15, "paymentRef": "VNP20261205170230", "amount": 300000, "resultCode": "00", "signature": "<hmac>" }  
+// Response 200 (trả theo định dạng cổng thanh toán yêu cầu để ngừng retry)  
 **GET /api/bookings/me** (một phần tử trong content)
 
 { "id": 15, "courtName": "Sân C3", "facilityName": "Pickle Hub 1", "address": "12 Lê Lợi",  
   "bookingDate": "2026-12-05", "startTime": "18:00", "endTime": "20:00",  
-  "totalPrice": 300000, "status": "REJECTED", "decisionNote": "Sân bảo trì", "canCancel": false }  
-Backend tính canCancel để frontend không lặp lại quy tắc nghiệp vụ.
+  "totalPrice": 300000, "status": "PENDING", "expiresAt": "2026-12-05T17:10:00+07:00",  
+  "paidAt": null, "canPay": true, "canCancel": true }  
+Backend tính canPay và canCancel (chỉ true khi status = PENDING và now < expiresAt) để frontend không lặp lại quy tắc nghiệp vụ.
 
 **POST /api/owner/facilities**
 
@@ -439,13 +461,6 @@ Backend tính canCancel để frontend không lặp lại quy tắc nghiệp v�
   \],  
   "page": 0, "size": 10, "totalElements": 1, "totalPages": 1  
 }  
-**PATCH /api/owner/bookings/15/status**
-
-// Duyệt  
-{ "status": "APPROVED" }
-
-// Từ chối hoặc hủy bởi Owner: decisionNote bắt buộc  
-{ "status": "REJECTED", "decisionNote": "Sân bảo trì" }  
 **POST /api/admin/users**
 
 // Request  
@@ -494,7 +509,7 @@ Mọi lỗi dùng chung một cấu trúc để frontend hiển thị thống nh
 | :---- | :---- |
 | 400 | Lỗi validation hoặc request sai định dạng |
 | 401 | Thiếu, sai hoặc hết hạn token; sai thông tin đăng nhập |
-| 403 | Không đủ quyền: gọi endpoint của role khác, tài khoản bị khóa, Owner thao tác trên cơ sở/sân/booking của Owner khác, hủy booking của người khác |
+| 403 | Không đủ quyền: gọi endpoint của role khác, tài khoản bị khóa, Owner thao tác trên cơ sở/sân/booking của Owner khác, xem/thanh toán/hủy booking của người khác |
 | 404 | Không tìm thấy tài nguyên |
 | 409 | Xung đột: trùng email, trùng giờ booking, xóa cơ sở/sân đã có booking |
 | 500 | Lỗi server ngoài dự kiến (message không được lộ thông tin nội bộ) |
@@ -508,13 +523,15 @@ Bảng mã lỗi (code):
 | TOKEN\_INVALID | 401 | Thiếu, sai hoặc hết hạn token |
 | ACCOUNT\_LOCKED | 403 | Tài khoản bị khóa, ở đăng nhập hoặc ở request có token |
 | ROLE\_FORBIDDEN | 403 | Gọi endpoint của role khác |
-| NOT\_OWNER | 403 | Owner thao tác trên cơ sở, sân, booking của Owner khác; người khác xem hoặc hủy booking không phải của mình |
+| NOT\_OWNER | 403 | Owner thao tác trên cơ sở, sân, booking của Owner khác; người khác xem, thanh toán hoặc hủy booking không phải của mình |
 | NOT\_FOUND | 404 | Không tìm thấy tài nguyên |
 | EMAIL\_EXISTS | 409 | Trùng email (kèm errors với field email để Formik map vào form) |
 | BOOKING\_OVERLAP | 409 | Trùng khung giờ |
+| BOOKING\_EXPIRED | 409 | Booking đã quá hạn thanh toán (now ≥ expires\_at) |
 | COURT\_NOT\_BOOKABLE | 409 | Sân MAINTENANCE hoặc cơ sở INACTIVE |
 | TOO\_MANY\_PENDING | 409 | Vượt giới hạn booking PENDING |
-| INVALID\_BOOKING\_STATE | 409 | Chuyển trạng thái không hợp lệ hoặc booking đã qua giờ |
+| INVALID\_BOOKING\_STATE | 409 | Chuyển trạng thái không hợp lệ (ví dụ hủy booking đã APPROVED) |
+| INVALID\_PAYMENT\_SIGNATURE | 400 | Chữ ký webhook/callback từ cổng thanh toán không hợp lệ |
 | HAS\_BOOKINGS | 409 | Xóa cơ sở hoặc sân đã có booking, hoặc cơ sở còn sân |
 | OWNER\_HAS\_ACTIVE\_DATA | 409 | Hạ role Owner khi còn dữ liệu đang hoạt động |
 
@@ -525,8 +542,8 @@ Frontend dựa vào code để quyết định: ACCOUNT\_LOCKED thì đăng xu�
 * Mật khẩu hash bằng BCrypt; hash không bao giờ được trả về trong bất kỳ response nào.  
 * Xác thực stateless bằng JWT; secret và thời gian hết hạn cấu hình qua biến môi trường.  
 * JWT filter kiểm tra token ở mọi request, nạp user từ database (role và status luôn lấy từ DB, không tin claim trong token) và từ chối nếu tài khoản LOCKED (khóa có hiệu lực ngay, không đợi token hết hạn).  
-* Phân quyền theo URL trong SecurityConfig: GET công khai cho /api/courts/**, /api/facilities/**, /api/court-types; /api/bookings/\*\* và /api/users/me cho người đã đăng nhập; /api/owner/\*\* chỉ role OWNER; /api/admin/\*\* chỉ role ADMIN.  
-* Kiểm tra quyền sở hữu ở tầng service (lớp bảo vệ quan trọng nhất): Owner chỉ thao tác được trên cơ sở, sân và booking nếu facility.owner.id trùng user hiện tại, sai thì trả 403\. Mã Owner luôn lấy từ SecurityContext, không lấy từ request. Người chơi chỉ xem và hủy được booking của chính mình.  
+* Phân quyền theo URL trong SecurityConfig: GET công khai cho /api/courts/**, /api/facilities/**, /api/court-types; /api/payments/webhook công khai về mặt JWT nhưng bắt buộc xác thực chữ ký cổng thanh toán; /api/bookings/\*\* và /api/users/me cho người đã đăng nhập; /api/owner/\*\* chỉ role OWNER; /api/admin/\*\* chỉ role ADMIN.  
+* Kiểm tra quyền sở hữu ở tầng service (lớp bảo vệ quan trọng nhất): Owner chỉ thao tác được trên cơ sở, sân và xem booking nếu facility.owner.id trùng user hiện tại, sai thì trả 403\. Mã Owner luôn lấy từ SecurityContext, không lấy từ request. Người chơi chỉ xem, thanh toán và hủy (khi còn PENDING) được booking của chính mình.  
 * Hệ thống chỉ có Admin từ seed; Admin không thể khóa hoặc đổi role của chính mình.  
 * CORS chỉ cho phép origin của frontend (http\://localhost:5173 khi phát triển, URL đã deploy khi chạy thật) và cho phép header Authorization.  
 * Swagger UI cấu hình nút Authorize bằng Bearer token; khi deploy công khai nên tắt hoặc bảo vệ Swagger UI. Giới hạn số lần đăng nhập sai nằm ngoài phạm vi.  
@@ -543,10 +560,11 @@ Frontend dựa vào code để quyết định: ACCOUNT\_LOCKED thì đăng xu�
 | /facilities/:id | Public (tùy chọn) | Chi tiết cơ sở và các sân thuộc cơ sở |
 | /login, /register | Chỉ Guest | Form xác thực có validation |
 | /profile | Đã đăng nhập | Xem và sửa hồ sơ, đổi mật khẩu |
-| /my-bookings | Đã đăng nhập | Lịch sử đặt sân: tab hoặc lọc theo trạng thái, lọc khoảng ngày, badge trạng thái, nút hủy, xem chi tiết (modal hoặc drawer) |
+| /my-bookings | Đã đăng nhập | Lịch sử đặt sân: tab hoặc lọc theo trạng thái, lọc khoảng ngày, badge trạng thái, đồng hồ đếm ngược, nút thanh toán và nút hủy (khi PENDING), xem chi tiết (modal hoặc drawer) |
+| /payment/result | Đã đăng nhập | Trang kết quả sau khi cổng thanh toán redirect về: đồng bộ trạng thái booking từ backend, hiển thị thành công/thất bại và dẫn về My Bookings |
 | /owner/facilities | Owner | Bảng cơ sở của mình, thêm/sửa/xóa qua modal |
 | /owner/courts | Owner | Bảng sân, lọc theo cơ sở, thêm/sửa/xóa |
-| /owner/bookings | Owner | Booking thuộc sân của mình, bộ lọc, nút Approve/Reject/Hủy |
+| /owner/bookings | Owner | Booking thuộc sân của mình (chỉ xem), bộ lọc theo trạng thái, cơ sở, sân và ngày |
 | /owner/dashboard | Owner (tùy chọn) | Thống kê của mình |
 | /admin/users | Admin | Bảng tài khoản: tìm kiếm, lọc role/status, tạo Owner, đổi role, khóa/mở khóa |
 | /owner/courts/:id/bookings | Owner | Lịch sử đặt sân của một sân: lọc trạng thái và khoảng ngày, thông tin người đặt. Mở từ nút "Xem lịch sử" trên bảng /owner/courts |
@@ -584,21 +602,21 @@ src/
 
 ### **9.4 Các trạng thái UX**
 
-Mọi trang có dữ liệu đều xử lý bốn trạng thái: loading (spinner hoặc skeleton), empty (thông báo thân thiện kèm hành động tiếp theo, ví dụ Owner chưa có cơ sở thì gợi ý thêm cơ sở), error (thông báo kèm nút thử lại), success (toast sau khi tạo, sửa, hủy, duyệt, khóa).
+Mọi trang có dữ liệu đều xử lý bốn trạng thái: loading (spinner hoặc skeleton), empty (thông báo thân thiện kèm hành động tiếp theo, ví dụ Owner chưa có cơ sở thì gợi ý thêm cơ sở), error (thông báo kèm nút thử lại), success (toast sau khi tạo, sửa, thanh toán, hủy, khóa).
 
 ### **9.5 Form đặt sân**
 
 * Date picker chặn ngày quá khứ; chọn giờ bắt đầu/kết thúc giới hạn trong giờ mở cửa, bước 1 giờ.  
-* Sau khi chọn ngày, trang gọi API availability và vô hiệu hóa hoặc đánh dấu các khung giờ đã đặt. Khung giờ Chờ duyệt (PENDING) và Đã duyệt (APPROVED) được đánh dấu khác nhau.  
+* Sau khi chọn ngày, trang gọi API availability và vô hiệu hóa hoặc đánh dấu các khung giờ đã đặt. Khung giờ Đang giữ chỗ / Chờ thanh toán (PENDING còn hạn) và Đã xác nhận (APPROVED) được đánh dấu khác nhau.  
 * Sân MAINTENANCE hoặc thuộc cơ sở INACTIVE thì hiển thị thông báo và vô hiệu hóa form đặt.  
 * Tổng tiền hiển thị trực tiếp dưới dạng ước tính; giá trị từ backend mới là chính xác.  
 * Khi nhận 409, hiển thị thông báo rõ ràng theo code và tải lại lịch trống.  
-* Nút Hủy trong My Bookings chỉ hiện khi canCancel là true và có hộp xác nhận.
+* Sau khi tạo booking thành công, hiển thị thông báo yêu cầu thanh toán kèm đồng hồ đếm ngược (dựa trên expiresAt) và nút Thanh toán ngay để chuyển hướng sang cổng thanh toán. Trong My Bookings, booking PENDING còn hạn hiển thị thời gian còn lại, nút Thanh toán (khi canPay là true) và nút Hủy có hộp xác nhận (khi canCancel là true); booking APPROVED không có nút hủy.
 
 ### **9.6 Các trang của Owner**
 
 * Trang cơ sở và sân: bảng có phân trang, modal thêm/sửa, xác nhận trước khi xóa. Khi tạo sân, dropdown cơ sở chỉ liệt kê cơ sở của chính Owner; quận chọn từ danh sách. Khi chuyển sân sang MAINTENANCE hoặc cơ sở sang INACTIVE, giao diện cảnh báo còn bao nhiêu booking sắp tới bị ảnh hưởng (BR-19).  
-* Trang booking: tab hoặc bộ lọc theo trạng thái, lọc theo cơ sở và ngày; mặc định hiển thị PENDING lên đầu; nút Approve/Reject có xác nhận và cập nhật trạng thái ngay trên bảng; Reject và hủy booking APPROVED sắp tới yêu cầu nhập ghi chú lý do. Navbar Owner hiển thị số booking PENDING, lấy lại khi vào trang, không cần realtime.  
+* Trang booking: tab hoặc bộ lọc theo trạng thái, lọc theo cơ sở, sân và ngày; mặc định sắp xếp mới nhất trước. Trang chỉ phục vụ theo dõi booking, không có nút duyệt, từ chối hay hủy.  
 * Bảng /owner/courts thêm cột thao tác "Xem lịch sử", dẫn tới /owner/courts/:id/bookings.  
 * Trang lịch sử của sân hiển thị tên sân và cơ sở ở đầu trang, bảng booking có phân trang, mặc định sắp xếp mới nhất trước.  
 * Trạng thái empty của trang này: "Sân này chưa có lượt đặt nào". Đủ loading, error, success như mục 9.4.
@@ -619,19 +637,18 @@ Giao diện dùng tiếng Việt; ngày hiển thị dd/MM/yyyy, tiền dạng 1
 
 | Trạng thái | Nhãn | Màu |
 | :---- | :---- | :---- |
-| PENDING | Chờ duyệt | Vàng |
-| APPROVED | Đã duyệt | Xanh |
-| REJECTED | Từ chối | Đỏ |
+| PENDING | Chờ thanh toán | Vàng |
+| APPROVED | Đã xác nhận | Xanh |
 | CANCELLED | Đã hủy | Xám |
-| EXPIRED | Quá hạn | Xám nhạt |
+| EXPIRED | Hết hạn | Xám nhạt |
 
 ## **10\. Thiết kế Backend (Spring Boot)**
 
 ### **10.1 Cấu trúc package**
 
 com.example.pickleball  
-  controller/   REST endpoints (AuthController, CourtController, BookingController, OwnerFacilityController, OwnerCourtController, OwnerBookingController, AdminUserController, ...)  
-  service/      business logic (BookingService: kiểm tra trùng giờ, tính tiền, quy tắc trạng thái; OwnershipService: kiểm tra quyền sở hữu)  
+  controller/   REST endpoints (AuthController, CourtController, BookingController, PaymentController, OwnerFacilityController, OwnerCourtController, OwnerBookingController, AdminUserController, ...)  
+  service/      business logic (BookingService: kiểm tra trùng giờ, tính tiền, quy tắc trạng thái; PaymentService: tạo URL thanh toán, xác thực chữ ký webhook; OwnershipService: kiểm tra quyền sở hữu)  
   repository/   Spring Data JPA interfaces  
   entity/       User, Facility, CourtType, Court, Booking, enums (Role, UserStatus, FacilityStatus, CourtStatus, BookingStatus)  
   dto/          request và response objects (không trả entity trực tiếp)  
@@ -648,6 +665,8 @@ com.example.pickleball
 | DB\_URL, DB\_USERNAME, DB\_PASSWORD | Kết nối database |
 | JWT\_SECRET, JWT\_EXPIRATION\_MS | Ký token và thời hạn (mặc định 24 giờ) |
 | CORS\_ALLOWED\_ORIGIN | Origin của frontend |
+| PAYMENT\_GATEWAY\_URL, PAYMENT\_MERCHANT\_ID, PAYMENT\_SECRET\_KEY | Cấu hình kết nối và ký/xác thực chữ ký cổng thanh toán (sandbox) |
+| PAYMENT\_RETURN\_URL, PAYMENT\_WEBHOOK\_URL | URL frontend nhận redirect sau thanh toán và URL backend nhận webhook/IPN |
 | VITE\_API\_URL (frontend) | Base URL của backend |
 
 ### **10.3 Phát hiện trùng giờ**
@@ -658,16 +677,16 @@ Hai khoảng thời gian chồng lấn khi newStart \< existingEnd AND newEnd \>
   SELECT COUNT(b) \> 0 FROM Booking b  
   WHERE b.court.id \= :courtId  
     AND b.bookingDate \= :date  
-    AND b.status IN :activeStatuses  
+    AND (b.status \= 'APPROVED' OR (b.status \= 'PENDING' AND b.expiresAt \> :now))  
     AND b.startTime \< :endTime  
     AND b.endTime \> :startTime  
 """)  
 boolean existsOverlap(@Param("courtId") Long courtId, @Param("date") LocalDate date,  
                       @Param("startTime") LocalTime startTime, @Param("endTime") LocalTime endTime,  
-                      @Param("activeStatuses") Collection\<BookingStatus\> activeStatuses);  
-Các tham số có tên cần @Param như trên hoặc bật cờ \-parameters khi biên dịch. activeStatuses gồm PENDING và APPROVED.
+                      @Param("now") LocalDateTime now);  
+Các tham số có tên cần @Param như trên hoặc bật cờ \-parameters khi biên dịch. Điều kiện `b.expiresAt > :now` đảm bảo booking PENDING đã quá hạn không còn chặn khung giờ ngay cả khi job quét hết hạn chưa kịp chạy (khớp BR17); truy vấn lịch trống (`GET /courts/{id}/availability`) cũng áp dụng cùng điều kiện này.
 
-Kiểm tra rồi lưu trong cùng một transaction thường không đủ khi có nhiều request đồng thời: hai request cùng thấy khung giờ trống và cùng lưu thành công. Vì vậy (BR-24) service bắt buộc khóa pessimistic dòng court trước khi kiểm tra trùng giờ, rồi mới gọi existsOverlap và lưu trong cùng transaction. Trên PostgreSQL có thể dùng thêm ràng buộc loại trừ (exclusion constraint) thay thế.
+Kiểm tra rồi lưu trong cùng một transaction thường không đủ khi có nhiều request đồng thời: hai request cùng thấy khung giờ trống và cùng lưu thành công. Vì vậy (BR23) service bắt buộc khóa pessimistic dòng court trước khi kiểm tra trùng giờ, rồi mới gọi existsOverlap và lưu trong cùng transaction. Trên PostgreSQL có thể dùng thêm ràng buộc loại trừ (exclusion constraint) thay thế.
 
 @Lock(LockModeType.PESSIMISTIC\_WRITE)  
 @Query("SELECT c FROM Court c WHERE c.id \= :id")  
@@ -684,15 +703,15 @@ public Booking getBookingOfOwner(Long bookingId, Long ownerId) {
             ? new ForbiddenException("You do not manage this court")  
             : new NotFoundException("Booking not found"));  
 }  
-Hàm tương tự áp dụng cho getFacilityOfOwner và getCourtOfOwner. Khi tạo sân, backend kiểm tra facilityId trong request thuộc về Owner hiện tại. Nên viết test cho trường hợp Owner A sửa sân hoặc duyệt booking của Owner B (kết quả mong đợi: 403).
+Hàm tương tự áp dụng cho getFacilityOfOwner và getCourtOfOwner. Khi tạo sân, backend kiểm tra facilityId trong request thuộc về Owner hiện tại. Nên viết test cho trường hợp Owner A sửa sân hoặc xem booking/lịch sử sân của Owner B (kết quả mong đợi: 403).
 
 ### **10.5 Múi giờ và thời gian hiện tại**
 
-Toàn hệ thống dùng múi giờ Asia/Ho\_Chi\_Minh (BR-23): cấu hình cho Jackson, Hibernate và JVM, vì server deploy thường chạy UTC và sẽ lệch 7 giờ so với giờ Việt Nam. Mọi chỗ lấy thời gian hiện tại (ngày hôm nay, mốc đã qua giờ bắt đầu, hết hạn PENDING) đều đi qua một Clock bean để test được.
+Toàn hệ thống dùng múi giờ Asia/Ho\_Chi\_Minh (BR22): cấu hình cho Jackson, Hibernate và JVM, vì server deploy thường chạy UTC và sẽ lệch 7 giờ so với giờ Việt Nam. Mọi chỗ lấy thời gian hiện tại (ngày hôm nay, mốc đã qua giờ bắt đầu, tính và kiểm tra expires\_at) đều đi qua một Clock bean để test được.
 
 ### **10.6 Job hết hạn booking PENDING**
 
-Một job định kỳ trong package scheduler (ví dụ 5 phút một lần, dùng @Scheduled) chuyển booking PENDING đã đến giờ bắt đầu sang EXPIRED và giải phóng khung giờ (BR-17). Khi User bị khóa, các booking PENDING sắp tới của họ được chuyển CANCELLED trong cùng thao tác khóa (BR-21).
+Một job định kỳ trong package scheduler (ví dụ 30 giây đến 1 phút một lần, dùng @Scheduled) chuyển booking PENDING đã quá hạn (expires\_at \<= now) sang EXPIRED và giải phóng khung giờ (BR17). Khi User bị khóa, các booking PENDING của họ được chuyển CANCELLED trong cùng thao tác khóa (BR14).
 
 ## **11\. Các luồng chính**
 
@@ -703,15 +722,18 @@ Một job định kỳ trong package scheduler (ví dụ 5 phút một lần, d�
 3. User đăng nhập; backend xác minh thông tin (sai thì 401 với thông báo chung), từ chối bằng 403 mã ACCOUNT\_LOCKED nếu tài khoản LOCKED, ngược lại trả về JWT cùng thông tin user và role.  
 4. Frontend lưu token vào AuthContext và localStorage, rồi chuyển hướng theo role (hoặc quay lại trang đang đặt sân dở nếu có).
 
-### **11.2 Đặt sân và duyệt booking (luồng chính)**
+### **11.2 Đặt sân và thanh toán tự động xác nhận (luồng chính)**
 
-1. Người chơi tìm kiếm hoặc lọc sân và mở trang chi tiết.  
-2. Người chơi chọn ngày; trang tải lịch trống và đánh dấu các khung giờ đã đặt.  
-3. Người chơi chọn giờ bắt đầu, giờ kết thúc và gửi. Frontend validate dữ liệu.  
-4. POST /bookings: backend validate, kiểm tra sân và cơ sở đều ACTIVE, Owner không đặt sân của cơ sở mình, giới hạn booking PENDING của User, giờ mở cửa, thời lượng; sau đó khóa dòng court và kiểm tra trùng giờ.  
-5. Nếu trùng, trả 409\. Nếu không, tính tổng tiền, lưu booking trạng thái PENDING và trả 201\.  
-6. Owner của cơ sở chứa sân đó thấy booking trong /owner/bookings và duyệt hoặc từ chối (từ chối kèm lý do), miễn là chưa qua giờ bắt đầu. Owner khác không thấy booking này. Nếu Owner không xử lý, booking tự chuyển EXPIRED khi đến giờ bắt đầu.  
-7. Người chơi thấy trạng thái mới (và lý do nếu bị từ chối) trong My Bookings và có thể hủy theo BR-7. Với booking APPROVED sắp tới, Owner cũng có thể hủy kèm lý do (BR-18).
+1. Người chơi tìm kiếm hoặc lọc sân và mở trang chi tiết.
+2. Người chơi chọn ngày; trang tải lịch trống và đánh dấu các khung giờ đã đặt, gồm cả khung giờ đang được giữ chỗ bởi booking PENDING còn hạn (`now < expires_at`).
+3. Người chơi chọn giờ bắt đầu, giờ kết thúc và gửi. Frontend validate dữ liệu.
+4. POST /bookings: backend validate, kiểm tra sân và cơ sở đều ACTIVE, Owner không đặt sân của cơ sở mình, giới hạn booking PENDING của User (BR21), giờ mở cửa, thời lượng; sau đó khóa dòng court và kiểm tra trùng giờ (BR5, BR23).
+5. Nếu trùng, trả 409. Nếu không, tính tổng tiền, lưu booking trạng thái PENDING kèm `expires_at = min(now + 10 phút, thời điểm bắt đầu booking)` và trả 201 (kèm `expiresAt`). Khung giờ được giữ chỗ cho User trong thời gian này.
+6. Frontend hiển thị thông báo thanh toán kèm đồng hồ đếm ngược. Người chơi bấm Thanh toán → gọi `POST /bookings/{id}/pay`. Backend kiểm tra booking thuộc về User, `status = PENDING` và `now < expires_at` (nếu hết hạn trả 409, mã `BOOKING_EXPIRED`), sau đó tạo và trả về `paymentUrl` của cổng thanh toán (sandbox).
+7. Người chơi thực hiện thanh toán trên trang cổng thanh toán. Cổng thanh toán gọi webhook `POST /payments/webhook` về backend: backend xác thực chữ ký, kiểm tra số tiền khớp `total_price`, khóa dòng booking, kiểm tra `status = PENDING` và `now < expires_at`, rồi lưu `payment_ref`, `paid_at` (idempotent theo BR26) và chuyển booking sang `APPROVED`. Trình duyệt người chơi được redirect về `/payment/result` để xem kết quả.
+8. Nếu người chơi muốn hủy khi booking còn `PENDING` và chưa hết hạn, có thể gọi `PATCH /bookings/{id}/cancel` để chuyển sang `CANCELLED` và giải phóng khung giờ ngay (BR7). Nếu quá hạn mà chưa thanh toán, job định kỳ chuyển booking sang `EXPIRED` và giải phóng khung giờ (BR17); khung giờ có thể được đặt lại ngay.
+9. Owner của cơ sở chứa sân đó thấy booking trong `/owner/bookings` (mọi trạng thái, chỉ để xem). Owner không duyệt, từ chối hay hủy booking. Owner khác không thấy booking này.
+10. Người chơi thấy trạng thái mới trong My Bookings. Booking `PENDING` còn hạn hiển thị thời gian còn lại, nút thanh toán và nút hủy; booking `APPROVED` không thể hủy bởi User hay Owner.
 
 ### **11.3 Owner quản lý cơ sở và sân**
 
@@ -724,7 +746,7 @@ Một job định kỳ trong package scheduler (ví dụ 5 phút một lần, d�
 
 1. Admin mở /admin/users, tìm theo tên hoặc email, lọc theo role và status.  
 2. Để tạo chủ sân, Admin dùng form tạo tài khoản OWNER; hoặc nâng role một User hiện có lên OWNER. Hạ role Owner bị chặn (409) khi Owner còn dữ liệu đang hoạt động (BR-20).  
-3. Admin khóa một tài khoản: backend đặt status LOCKED, các request tiếp theo của tài khoản đó bị từ chối ở JWT filter. Khóa Owner thì cơ sở của họ bị ẩn khỏi danh sách công khai; khóa User thì booking PENDING sắp tới của họ chuyển CANCELLED (BR-21).  
+3. Admin khóa một tài khoản: backend đặt status LOCKED, các request tiếp theo của tài khoản đó bị từ chối ở JWT filter. Khóa Owner thì cơ sở của họ bị ẩn khỏi danh sách công khai; khóa User thì booking PENDING của họ chuyển CANCELLED (BR14).  
 4. Admin mở khóa để khôi phục truy cập. Nút khóa và đổi role không khả dụng trên tài khoản của chính Admin.
 
 ## **12\. Tóm tắt validation**
@@ -745,7 +767,7 @@ Một job định kỳ trong package scheduler (ví dụ 5 phút một lần, d�
 | bookingDate | bắt buộc, không ở quá khứ | @NotNull, @FutureOrPresent |
 | startTime / endTime | bắt buộc, kết thúc sau bắt đầu, trong giờ mở cửa, tròn giờ, thời lượng 1 đến 3 giờ | @NotNull \+ quy tắc ở service BR-1 đến BR-4 |
 | note (booking) | tối đa 255 | @Size(max \= 255\) |
-| decisionNote | tối đa 255; bắt buộc khi từ chối hoặc Owner hủy booking | @Size(max \= 255\) \+ kiểm tra bắt buộc ở service theo status |
+| payment webhook | — | kiểm tra chữ ký HMAC/signature hợp lệ, payment\_ref, số tiền khớp total\_price, xử lý idempotent |
 | page, size, sort, fromDate, toDate | size tối đa 50; fromDate không sau toDate | page bắt đầu từ 0, size tối đa 50, sort chỉ nhận trường cho phép (price, name, bookingDate), fromDate không sau toDate, khoảng tối đa 366 ngày, định dạng yyyy-MM-dd |
 
 Validation ở backend là nguồn đúng cuối cùng; validation ở frontend chỉ để phản hồi nhanh.
@@ -757,8 +779,8 @@ Validation ở backend là nguồn đúng cuối cùng; validation ở frontend 
 | Thành viên | Phần việc | Công việc chính |
 | :---- | :---- | :---- |
 | Backend A | Auth, user, bảo mật, Admin | Entity user, đăng ký/đăng nhập, BCrypt, JWT filter có kiểm tra status (role và status đọc từ DB mỗi request), SecurityConfig theo 3 role, đổi mật khẩu, API quản lý tài khoản của Admin (danh sách, tạo Owner, đổi role, khóa/mở khóa), global exception handler (có trường code), seed users |
-| Backend B | Cơ sở, sân, booking, Owner | Entity facility/court/booking, court types (seed), API công khai (danh sách, chi tiết, lịch trống), API đặt và hủy của User, API /owner/\* (cơ sở, sân, booking, duyệt), kiểm tra trùng giờ (có khóa pessimistic và test đồng thời), job hết hạn PENDING, kiểm tra quyền sở hữu, seed cơ sở/sân/booking theo ngày tương đối. Thêm GET /bookings/{id}, GET /owner/courts/{id}/bookings, tham số fromDate/toDate/sort; kiểm tra quyền sở hữu sân bằng getCourtOfOwner; test Owner A xem lịch sử sân của Owner B (kỳ vọng 403\) |
-| Frontend | Ứng dụng React | Tầng API, auth context và route guard theo role (USER, OWNER, ADMIN và Guest), trang công khai, trang User, nhóm trang Owner, trang quản lý tài khoản của Admin, form và validation, trạng thái UX, responsive, README frontend. Thêm getMyBookings (có fromDate, toDate), getBookingById và getCourtBookings vào bookingApi/ownerApi; làm trang /owner/courts/:id/bookings và bộ lọc ngày ở /my-bookings |
+| Backend B | Cơ sở, sân, booking, thanh toán, Owner | Entity facility/court/booking, court types (seed), API công khai (danh sách, chi tiết, lịch trống), API đặt, thanh toán (tích hợp cổng thanh toán sandbox \+ webhook xác thực chữ ký, idempotent) và hủy khi PENDING của User, API /owner/\* (cơ sở, sân, xem danh sách và lịch sử booking), kiểm tra trùng giờ (có khóa pessimistic và test đồng thời), job hết hạn PENDING (10 phút), kiểm tra quyền sở hữu, seed cơ sở/sân/booking theo ngày tương đối. Thêm GET /bookings/{id}, GET /owner/courts/{id}/bookings, tham số fromDate/toDate/sort; kiểm tra quyền sở hữu sân bằng getCourtOfOwner; test Owner A xem lịch sử sân của Owner B (kỳ vọng 403\) |
+| Frontend | Ứng dụng React | Tầng API, auth context và route guard theo role (USER, OWNER, ADMIN và Guest), trang công khai, trang User (đồng hồ đếm ngược 10 phút, chuyển hướng cổng thanh toán, trang /payment/result, hủy khi PENDING), nhóm trang Owner (chỉ xem booking), trang quản lý tài khoản của Admin, form và validation, trạng thái UX, responsive, README frontend. Thêm getMyBookings (có fromDate, toDate), getBookingById và getCourtBookings vào bookingApi/ownerApi; làm trang /owner/courts/:id/bookings và bộ lọc ngày ở /my-bookings |
 
 ### **13.2 Thỏa thuận làm việc**
 
@@ -772,7 +794,7 @@ Validation ở backend là nguồn đúng cuối cùng; validation ở frontend 
 * Branch: main (ổn định), develop (tích hợp) và các feature branch như feature/auth-backend, feature/admin-users, feature/facility-court, feature/booking, feature/owner-api, feature/fe-auth, feature/fe-owner.  
 * Mỗi thành viên commit đều đặn lên các feature branch của mình; không dồn push một lần vào cuối.  
 * Merge qua pull request với ít nhất một người trong nhóm review.  
-* Commit message: feat: add owner guard for booking approval, fix: handle 401 in axios interceptor.  
+* Commit message: feat: add payment webhook verification and auto-approve booking, fix: handle 401 in axios interceptor.  
 * Tên repository, branch và commit không chứa từ khóa liên quan đến công ty; coi đây là project nhóm độc lập.
 
 ## **14\. Tiến độ đề xuất**
@@ -782,14 +804,14 @@ Validation ở backend là nguồn đúng cuối cùng; validation ở frontend 
 | 0\. Khởi tạo | Chốt phạm vi, ERD 5 bảng, API contract, wireframe, repo, kế hoạch seed data | Contract \+ ERD \+ project rỗng chạy được | 2–3 ngày | Cả nhóm |
 | 1\. Auth | Đăng ký, đăng nhập, JWT, route guard theo role, navbar theo role | Đăng nhập chạy end-to-end, 3 role phân biệt được | 1 tuần | Backend A, Frontend |
 | 2\. Cơ sở và sân | Facility và court CRUD (Owner), danh sách công khai, search/filter/sort, chi tiết; test quyền sở hữu cơ sở và sân | Owner quản lý được sân; Guest xem được | 1 tuần | Backend B, Frontend |
-| 3\. Booking | Lịch trống, form đặt, kiểm tra trùng giờ (có khóa và test đồng thời), My Bookings, hủy, job hết hạn PENDING | Người chơi đặt và hủy được | 1 tuần | Backend B, Frontend |
-| 4\. Owner duyệt và Admin | Trang booking của Owner (duyệt, từ chối, hủy kèm lý do), Owner guard, trang quản lý tài khoản của Admin; test quyền sở hữu booking | Hoàn thiện luồng Owner và Admin | 1 tuần | Backend A, Backend B, Frontend |
+| 3\. Booking & Thanh toán | Lịch trống, form đặt, kiểm tra trùng giờ (có khóa và test đồng thời), tích hợp cổng thanh toán sandbox \+ webhook tự động xác nhận, hủy khi PENDING, My Bookings, job hết hạn 10 phút | Người chơi đặt, thanh toán tự động xác nhận và hủy được khi PENDING | 1 tuần | Backend B, Frontend |
+| 4\. Owner & Admin | Trang danh sách & lịch sử booking của Owner (chỉ xem), Owner guard, trang quản lý tài khoản của Admin; test quyền sở hữu booking | Hoàn thiện luồng Owner và Admin | 1 tuần | Backend A, Backend B, Frontend |
 | 5\. Hoàn thiện | Validation, trạng thái UX, responsive, chạy lại toàn bộ bộ test, sửa lỗi, README, xuất ERD, tập demo | Bản gần hoàn chỉnh | 1 tuần | Cả nhóm |
 | 6\. Điểm cộng | Tính năng AI và deploy, chỉ khi phần lõi đã ổn định | Tùy chọn | Tùy thời gian còn lại | Cả nhóm |
 
 Số ngày và tuần ở trên là đề xuất, nhóm điều chỉnh theo thời gian thực tế. Test quyền sở hữu được viết ngay từ giai đoạn 2 đến 4\. Đặt mốc dừng thêm tính năng (feature freeze) trước buổi demo; sau mốc này chỉ sửa lỗi.
 
-Nếu thiếu thời gian, ưu tiên luồng User đặt sân và Owner duyệt trước; trang Admin chỉ cần danh sách, tạo Owner và khóa/mở khóa.
+Nếu thiếu thời gian, ưu tiên luồng User đặt sân → thanh toán tự động xác nhận trước; trang Admin chỉ cần danh sách, tạo Owner và khóa/mở khóa.
 
 ## **15\. Sản phẩm bàn giao và checklist hoàn thành**
 
@@ -799,7 +821,7 @@ Nếu thiếu thời gian, ưu tiên luồng User đặt sân và Owner duyệt 
 * ☐ .env.example cho backend và frontend (không chứa secret thật)  
 * ☐ Seed data (script SQL hoặc loader khi khởi động) gồm Admin, 2 Owner, 2 User, cơ sở, sân và booking mẫu, phản ánh các ca biên (sân MAINTENANCE, cơ sở INACTIVE, đủ các trạng thái booking, booking đã qua ngày)  
 * ☐ Swagger UI hoặc Postman collection mô tả đầy đủ API  
-* ☐ Bộ test tự động (trùng giờ, đồng thời, quyền sở hữu, tài khoản bị khóa, hủy booking, job hết hạn) chạy qua  
+* ☐ Bộ test tự động (trùng giờ, đồng thời, quyền sở hữu, tài khoản bị khóa, thanh toán/webhook & race condition, hủy booking PENDING, job hết hạn 10 phút) chạy qua  
 * ☐ Frontend → backend → database chạy end-to-end  
 * ☐ Authentication và CRUD chính hoạt động  
 * ☐ Có validation, xử lý lỗi và phân quyền cho 3 role (USER, OWNER, ADMIN) và Guest  
@@ -807,7 +829,7 @@ Nếu thiếu thời gian, ưu tiên luồng User đặt sân và Owner duyệt 
 * ☐ Owner không thao tác được trên cơ sở, sân, booking của Owner khác (trả 403\)  
 * ☐ Tài khoản bị khóa không đăng nhập được  
 * ☐ Có loading, empty, error, success trên mọi trang dữ liệu  
-* ☐ Không có lỗi nghiêm trọng ở luồng chính (đăng ký → đăng nhập → xem sân → đặt → Owner duyệt)  
+* ☐ Không có lỗi nghiêm trọng ở luồng chính (đăng ký → đăng nhập → xem sân → đặt → thanh toán tự động xác nhận)  
 * ☐ Người khác clone repo và chạy được chỉ bằng README  
 * ☐ Mỗi thành viên chuẩn bị phần trình bày ngắn về phần mình làm
 
@@ -824,7 +846,6 @@ Nếu thiếu thời gian, ưu tiên luồng User đặt sân và Owner duyệt 
 * **Đề xuất (Recommend):** gợi ý các sân cùng khu vực cho người dùng.  
 * **Đánh giá sân:** người dùng đánh giá sân, hỗ trợ Upvote/Downvote. Chức năng này cần thêm bảng reviews, ngoài 5 bảng đã chốt ở mục 6\.  
 * **Hot pick:** đề xuất các sân nổi bật.  
-* **Thanh toán online** cho đơn đặt sân.  
 * **Tải ảnh lên** cho cơ sở và sân (phần lõi chỉ nhập URL ảnh).
 
 ## **17\. Hướng dẫn chạy local (cho README)**
@@ -839,12 +860,12 @@ Nếu thiếu thời gian, ưu tiên luồng User đặt sân và Owner duyệt 
 
 1. Với vai trò Guest: xem sân, tìm kiếm, lọc theo loại và quận, sort theo giá, mở chi tiết một sân.  
 2. Đăng ký tài khoản mới và đăng nhập (role USER).  
-3. Đặt một sân, sau đó thử đặt khung giờ trùng để minh họa xử lý xung đột.  
+3. Đặt một sân (nhận đồng hồ đếm ngược 10 phút), thử đặt khung giờ trùng để minh họa xử lý xung đột (409), sau đó thanh toán qua cổng thanh toán sandbox để hệ thống tự động chuyển sang APPROVED.  
 4. Đăng nhập Admin: tạo tài khoản Owner mới (chỉ để chứng minh Admin tạo được tài khoản), thử khóa rồi mở khóa một tài khoản, chứng minh tài khoản bị khóa không đăng nhập được.  
-5. Đăng nhập Owner có sẵn trong seed, là chủ cơ sở chứa sân đã đặt ở bước 3: mở trang booking và duyệt booking vừa đặt; tạo cơ sở mới và thêm sân.  
-6. Quay lại User: My Bookings hiển thị booking đã APPROVED; hủy một booking khác; xem lịch sử và lọc theo khoảng ngày.  
+5. Đăng nhập Owner có sẵn trong seed, là chủ cơ sở chứa sân đã đặt ở bước 3: mở `/owner/bookings` để thấy booking vừa được hệ thống tự động xác nhận (chỉ xem); tạo cơ sở mới và thêm sân.  
+6. Quay lại User: My Bookings hiển thị booking đã APPROVED (không có nút hủy); đặt thêm một booking khác rồi tự hủy khi còn PENDING (chứng minh giải phóng khung giờ ngay); xem lịch sử và lọc theo khoảng ngày.  
 7. Đăng nhập Owner: mở lịch sử đặt sân của từng sân.  
-8. Chứng minh phân quyền: User không vào được trang Owner/Admin; Owner này không sửa được sân hay duyệt được booking của Owner kia (403); Owner A xem lịch sử sân của Owner B nhận 403\.  
+8. Chứng minh phân quyền: User không vào được trang Owner/Admin; Owner A không sửa được sân hay xem được booking/lịch sử sân của Owner B (403).  
 9. (Tùy chọn) Minh họa chống đặt trùng đồng thời: hai người cùng đặt một khung giờ, một người thành công, người kia nhận 409\.  
 10. Mỗi thành viên trình bày phần mình làm (auth và quản lý tài khoản, cơ sở/sân/booking, frontend).
 

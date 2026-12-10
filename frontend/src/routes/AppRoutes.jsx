@@ -13,6 +13,11 @@ import NotFound from '../pages/NotFound.jsx'
 import PaymentResult from '../pages/PaymentResult.jsx'
 import Profile from '../pages/Profile.jsx'
 import Register from '../pages/Register.jsx'
+import OwnerBookings from '../pages/owner/OwnerBookings.jsx'
+import OwnerCourtBookings from '../pages/owner/OwnerCourtBookings.jsx'
+import OwnerCourts from '../pages/owner/OwnerCourts.jsx'
+import OwnerDashboard from '../pages/owner/OwnerDashboard.jsx'
+import OwnerFacilities from '../pages/owner/OwnerFacilities.jsx'
 import { ROLES } from '../utils/constants.js'
 import GuestOnlyRoute from './GuestOnlyRoute.jsx'
 import ProtectedRoute from './ProtectedRoute.jsx'
@@ -60,14 +65,11 @@ export function AppRoutes() {
 
         {/* Tuyến dành riêng cho Chủ sân (OWNER) */}
         <Route element={<ProtectedRoute allowedRoles={[ROLES.OWNER]} />}>
-          <Route path="/owner/facilities" element={<RoutePlaceholder title="Quản lý cơ sở" />} />
-          <Route path="/owner/courts" element={<RoutePlaceholder title="Quản lý sân" />} />
-          <Route
-            path="/owner/courts/:id/bookings"
-            element={<RoutePlaceholder title="Lịch sử đặt sân theo sân" />}
-          />
-          <Route path="/owner/bookings" element={<RoutePlaceholder title="Quản lý đơn đặt sân" />} />
-          <Route path="/owner/dashboard" element={<RoutePlaceholder title="Thống kê chủ sân" />} />
+          <Route path="/owner/facilities" element={<OwnerFacilities />} />
+          <Route path="/owner/courts" element={<OwnerCourts />} />
+          <Route path="/owner/courts/:id/bookings" element={<OwnerCourtBookings />} />
+          <Route path="/owner/bookings" element={<OwnerBookings />} />
+          <Route path="/owner/dashboard" element={<OwnerDashboard />} />
         </Route>
 
         {/* Tuyến dành riêng cho Quản trị viên (ADMIN) */}

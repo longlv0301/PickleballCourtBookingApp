@@ -246,6 +246,19 @@
       "status": "ACTIVE",
       "createdAt": "2026-10-15T14:30:00+07:00",
       "updatedAt": "2026-10-15T14:30:00+07:00"
+    },
+    {
+      "id": "9",
+      "facilityId": "2",
+      "courtTypeId": "1",
+      "name": "san abc",
+      "description": "abc abc",
+      "surface": "Thảm PVC abc",
+      "pricePerHour": 150000,
+      "imageUrl": "",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-10T03:45:41.833Z",
+      "updatedAt": "2026-12-10T03:45:41.833Z"
     }
   ],
   "bookings": [
