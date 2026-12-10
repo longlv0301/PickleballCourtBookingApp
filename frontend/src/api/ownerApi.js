@@ -1,5 +1,6 @@
 import axiosClient from './axiosClient.js'
 import { toApiDate } from '../utils/formatDate.js'
+import { serializeMapLayout } from '../utils/mapLayoutHelper.js'
 
 const OWNER_FACILITIES_QUERY_KEYS = ['keyword', 'status', 'page', 'size']
 const OWNER_COURTS_QUERY_KEYS = ['facilityId', 'keyword', 'page', 'size']
@@ -143,6 +144,20 @@ export async function updateFacility(id, data = {}, config = {}) {
 }
 
 /**
+ * Cập nhật JSON sơ đồ cụm sân (`mapLayout`) cho cơ sở của Owner.
+ * PUT /api/owner/facilities/{id}/map -> 200
+ */
+export async function updateFacilityMap(id, mapLayout, config = {}) {
+  const normalizedLayout = mapLayout === null ? null : serializeMapLayout(mapLayout)
+  const response = await axiosClient.put(
+    `/owner/facilities/${encodeURIComponent(id)}/map`,
+    { mapLayout: normalizedLayout },
+    config,
+  )
+  return response.data
+}
+
+/**
  * Xóa một cơ sở thuộc Owner hiện tại (chặn 409 HAS_BOOKINGS nếu còn sân/booking).
  * DELETE /api/owner/facilities/{id} -> 204
  */
@@ -253,6 +268,7 @@ const ownerApi = {
   getOwnerFacilityById,
   createFacility,
   updateFacility,
+  updateFacilityMap,
   deleteFacility,
   getOwnerCourts,
   getOwnerCourtById,

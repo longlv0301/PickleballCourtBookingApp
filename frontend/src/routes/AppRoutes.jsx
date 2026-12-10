@@ -18,6 +18,7 @@ import OwnerCourtBookings from '../pages/owner/OwnerCourtBookings.jsx'
 import OwnerCourts from '../pages/owner/OwnerCourts.jsx'
 import OwnerDashboard from '../pages/owner/OwnerDashboard.jsx'
 import OwnerFacilities from '../pages/owner/OwnerFacilities.jsx'
+import OwnerFacilityMap from '../pages/owner/OwnerFacilityMap.jsx'
 import { ROLES } from '../utils/constants.js'
 import GuestOnlyRoute from './GuestOnlyRoute.jsx'
 import ProtectedRoute from './ProtectedRoute.jsx'
@@ -66,6 +67,7 @@ export function AppRoutes() {
         {/* Tuyến dành riêng cho Chủ sân (OWNER) */}
         <Route element={<ProtectedRoute allowedRoles={[ROLES.OWNER]} />}>
           <Route path="/owner/facilities" element={<OwnerFacilities />} />
+          <Route path="/owner/facilities/:id/map" element={<OwnerFacilityMap />} />
           <Route path="/owner/courts" element={<OwnerCourts />} />
           <Route path="/owner/courts/:id/bookings" element={<OwnerCourtBookings />} />
           <Route path="/owner/bookings" element={<OwnerBookings />} />

@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { Badge, Breadcrumb, Button, Card, Col, Container, Row } from 'react-bootstrap'
 import {
   ArrowLeft,
   Building2,
   Clock,
   ImageOff,
+  Map as MapIcon,
   MapPin,
   Phone,
   SearchX,
@@ -19,6 +20,9 @@ import StatusBadge from '../components/StatusBadge.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { CLOSING_HOUR, ERROR_CODES, OPENING_HOUR } from '../utils/constants.js'
 import { extractApiError } from '../utils/errorHelper.js'
+import { hasRenderableMapLayout } from '../utils/mapLayoutHelper.js'
+
+const FacilityMapViewer = lazy(() => import('../components/map/FacilityMapViewer.jsx'))
 
 const formatHour = (hour) => `${String(hour).padStart(2, '0')}:00`
 
@@ -102,10 +106,12 @@ export function FacilityDetail() {
     description,
     imageUrl,
     status,
+    mapLayout,
     courts: rawCourts,
   } = facility
 
   const courts = Array.isArray(rawCourts) ? rawCourts : []
+  const showMap = hasRenderableMapLayout(mapLayout)
   const trimmedImageUrl = typeof imageUrl === 'string' ? imageUrl.trim() : ''
   const showImage = Boolean(trimmedImageUrl) && failedImageUrl !== trimmedImageUrl
   const fullAddress = [address, district, city].filter(Boolean).join(', ')
@@ -206,6 +212,27 @@ export function FacilityDetail() {
           </Col>
         </Row>
       </Card>
+
+      {/* Sơ đồ cụm sân tương tác (chỉ hiển thị khi cơ sở có mapLayout) */}
+      {showMap && (
+        <Card className="border-0 shadow-sm mb-4">
+          <Card.Body className="p-4">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div className="d-flex align-items-center gap-2">
+                <MapIcon size={18} className="text-primary" />
+                <h2 className="h5 fw-semibold mb-0">Sơ đồ cụm sân</h2>
+              </div>
+              <span className="small text-muted">
+                Kéo để di chuyển · Cuộn chuột để phóng to/thu nhỏ
+              </span>
+            </div>
+
+            <Suspense fallback={<Loading text="Đang tải sơ đồ cụm sân..." />}>
+              <FacilityMapViewer mapLayout={mapLayout} courts={courts} />
+            </Suspense>
+          </Card.Body>
+        </Card>
+      )}
 
       {/* Danh sách sân trực thuộc cơ sở */}
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">

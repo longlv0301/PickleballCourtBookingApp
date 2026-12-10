@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Card, Container, Table } from 'react-bootstrap'
-import { Building2, ExternalLink, MapPin, Pencil, Phone, Plus, Trash2 } from 'lucide-react'
+import { Building2, ExternalLink, Map as MapIcon, MapPin, Pencil, Phone, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import courtApi from '../../api/courtApi.js'
@@ -168,7 +168,7 @@ export function OwnerFacilities() {
                     <th style={{ minWidth: 240 }}>Địa chỉ</th>
                     <th style={{ minWidth: 130 }}>Liên hệ</th>
                     <th style={{ minWidth: 140 }}>Trạng thái</th>
-                    <th className="text-end" style={{ minWidth: 150 }}>
+                    <th className="text-end" style={{ minWidth: 240 }}>
                       Thao tác
                     </th>
                   </tr>
@@ -230,6 +230,17 @@ export function OwnerFacilities() {
 
                       <td className="text-end">
                         <div className="d-inline-flex align-items-center gap-2">
+                          <Button
+                            as={Link}
+                            to={`/owner/facilities/${facility.id}/map`}
+                            variant="outline-success"
+                            size="sm"
+                            className="d-inline-flex align-items-center gap-1"
+                            title="Thiết kế sơ đồ cụm sân"
+                          >
+                            <MapIcon size={14} />
+                            <span>Sơ đồ sân</span>
+                          </Button>
                           <Button
                             variant="outline-primary"
                             size="sm"

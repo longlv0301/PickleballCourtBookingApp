@@ -208,6 +208,7 @@ function toFacilityDto(facility) {
     description: facility.description ?? '',
     imageUrl: facility.imageUrl ?? '',
     status: facility.status,
+    mapLayout: facility.mapLayout ?? null,
     createdAt: facility.createdAt,
     updatedAt: facility.updatedAt,
   }
@@ -1261,12 +1262,121 @@ async function handleRequest(req, res) {
         description: String(body.description || '').trim(),
         imageUrl: String(body.imageUrl || '').trim(),
         status: body.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        mapLayout: null,
         createdAt: timestamp,
         updatedAt: timestamp,
       }
       db.facilities.push(facility)
       writeDb(db)
       sendJson(res, 201, toFacilityDto(facility))
+      return
+    }
+
+    params = matchRoute(pathname, '/api/owner/facilities/:id/map')
+    if (method === 'PUT' && params) {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const facility = db.facilities.find((f) => String(f.id) === String(params.id))
+      if (!facility) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy cơ sở')
+        return
+      }
+      if (String(facility.ownerId) !== String(owner.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Cơ sở không thuộc quyền quản lý của bạn')
+        return
+      }
+
+      const body = await readBody(req)
+      const hasMapLayoutKey = Object.prototype.hasOwnProperty.call(body, 'mapLayout')
+      const rawMapLayout = hasMapLayoutKey ? body.mapLayout : body
+
+      if (rawMapLayout !== null) {
+        if (!rawMapLayout || typeof rawMapLayout !== 'object' || Array.isArray(rawMapLayout)) {
+          sendError(res, 400, 'VALIDATION_FAILED', 'Dữ liệu mapLayout không hợp lệ', [
+            { field: 'mapLayout', message: 'mapLayout phải là object JSON hoặc null' },
+          ])
+          return
+        }
+
+        const errors = []
+        const canvas = rawMapLayout.canvas
+        if (!canvas || typeof canvas !== 'object') {
+          errors.push({ field: 'mapLayout.canvas', message: 'Thiếu cấu hình canvas' })
+        } else {
+          const w = Number(canvas.width)
+          const h = Number(canvas.height)
+          if (!Number.isFinite(w) || w < 400 || w > 3000) {
+            errors.push({
+              field: 'mapLayout.canvas.width',
+              message: 'Chiều rộng canvas phải từ 400 đến 3000',
+            })
+          }
+          if (!Number.isFinite(h) || h < 300 || h > 2000) {
+            errors.push({
+              field: 'mapLayout.canvas.height',
+              message: 'Chiều cao canvas phải từ 300 đến 2000',
+            })
+          }
+        }
+
+        if (!Array.isArray(rawMapLayout.courts)) {
+          errors.push({ field: 'mapLayout.courts', message: 'Danh sách sân trên sơ đồ phải là mảng' })
+        } else {
+          const facilityCourtIds = new Set(
+            db.courts
+              .filter((c) => String(c.facilityId) === String(facility.id))
+              .map((c) => String(c.id)),
+          )
+          const seenCourtIds = new Set()
+          for (const item of rawMapLayout.courts) {
+            const cId = item && item.courtId !== undefined && item.courtId !== null ? String(item.courtId) : ''
+            if (!cId) {
+              errors.push({ field: 'mapLayout.courts', message: 'Mỗi sân trên sơ đồ phải có courtId' })
+              break
+            }
+            if (seenCourtIds.has(cId)) {
+              errors.push({
+                field: 'mapLayout.courts',
+                message: `Sân courtId=${cId} bị gắn trùng trên sơ đồ`,
+              })
+              break
+            }
+            seenCourtIds.add(cId)
+            if (!facilityCourtIds.has(cId)) {
+              errors.push({
+                field: 'mapLayout.courts',
+                message: `Sân courtId=${cId} không thuộc cơ sở này`,
+              })
+              break
+            }
+          }
+        }
+
+        if (rawMapLayout.decorations !== undefined && !Array.isArray(rawMapLayout.decorations)) {
+          errors.push({
+            field: 'mapLayout.decorations',
+            message: 'Danh sách khối tiện ích phải là mảng',
+          })
+        }
+
+        const payloadBytes = Buffer.byteLength(JSON.stringify(rawMapLayout), 'utf8')
+        if (payloadBytes > 100 * 1024) {
+          errors.push({
+            field: 'mapLayout',
+            message: 'Kích thước sơ đồ vượt quá giới hạn 100 KB',
+          })
+        }
+
+        if (errors.length > 0) {
+          sendError(res, 400, 'VALIDATION_FAILED', 'Dữ liệu sơ đồ cụm sân không hợp lệ', errors)
+          return
+        }
+      }
+
+      facility.mapLayout = rawMapLayout
+      facility.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 200, toFacilityDto(facility))
       return
     }
 
