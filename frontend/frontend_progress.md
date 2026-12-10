@@ -58,13 +58,15 @@ frontend/
     assets/             # Ảnh tĩnh, ảnh mặc định cho sân/cơ sở khi thiếu imageUrl
     components/         # Component dùng chung: Navbar, CourtCard, BookingForm, CountdownTimer, StatusBadge, ConfirmModal, Loading, EmptyState, ErrorMessage, PaginationBar, Layout...
       map/              # FacilityMapViewer, FacilityMapEditor, CourtShape, DecorationShape (react-konva, lazy-load)
+      owner/            # FacilityFormModal, CourtFormModal
+      admin/            # CreateUserModal
     context/            # AuthContext.jsx (user, token, role, isAuthenticated, loading, login, logout, refreshUser)
     hooks/              # useAuth.js, useFetch.js
     pages/              # Home, CourtDetail, FacilityDetail, Login, Register, Profile, MyBookings, PaymentResult, Forbidden (403), NotFound (404)
       owner/            # OwnerFacilities, OwnerFacilityMap, OwnerCourts, OwnerCourtBookings, OwnerBookings, OwnerDashboard
       admin/            # AdminUsers
     routes/             # AppRoutes.jsx, ProtectedRoute.jsx, GuestOnlyRoute.jsx
-    utils/              # formatDate.js, formatCurrency.js, constants.js, validationSchemas.js, errorHelper.js
+    utils/              # formatDate.js, formatCurrency.js, constants.js, validationSchemas.js, errorHelper.js, mapLayoutHelper.js
 ```
 
 ### 2.3 Quy ước đặt tên & Code
@@ -160,10 +162,10 @@ frontend/
 | `/owner/courts/{id}/bookings`     | GET    | Lịch sử booking của một sân (`status`, `fromDate`, `toDate`, `sort`, `page`, `size`)                                             | `OwnerCourtBookings`                              | Đã tích hợp `OwnerCourtBookings` |
 | `/owner/bookings`                 | GET    | Booking thuộc các sân của Owner (chỉ xem: `status`, `facilityId`, `courtId`, `fromDate`, `toDate`, `page`, `size`)               | `OwnerBookings`                                   | Đã tích hợp `OwnerBookings` |
 | `/owner/stats`                    | GET    | Thống kê doanh thu & lượt đặt theo ngày/sân (`fromDate`, `toDate`)                                                               | `OwnerDashboard`                                  | Đã tích hợp `OwnerDashboard` |
-| `/admin/users`                    | GET    | Danh sách tài khoản (`keyword`, `role`, `status`, `page`, `size`)                                                                | `AdminUsers`                                      | Chưa tích hợp       |
-| `/admin/users`                    | POST   | Tạo tài khoản `OWNER` hoặc `USER`                                                                                                | `AdminUsers`                                      | Chưa tích hợp       |
-| `/admin/users/{id}/role`          | PATCH  | Đổi role `USER` ↔ `OWNER`                                                                                                        | `AdminUsers`                                      | Chưa tích hợp       |
-| `/admin/users/{id}/status`        | PATCH  | Khóa (`LOCKED`) hoặc mở khóa (`ACTIVE`)                                                                                          | `AdminUsers`                                      | Chưa tích hợp       |
+| `/admin/users`                    | GET    | Danh sách tài khoản (`keyword`, `role`, `status`, `page`, `size`)                                                                | `AdminUsers`                                      | Đã tích hợp `AdminUsers` |
+| `/admin/users`                    | POST   | Tạo tài khoản `OWNER` hoặc `USER`                                                                                                | `AdminUsers`                                      | Đã tích hợp `CreateUserModal` |
+| `/admin/users/{id}/role`          | PATCH  | Đổi role `USER` ↔ `OWNER`                                                                                                        | `AdminUsers`                                      | Đã tích hợp `AdminUsers` |
+| `/admin/users/{id}/status`        | PATCH  | Khóa (`LOCKED`) hoặc mở khóa (`ACTIVE`)                                                                                          | `AdminUsers`                                      | Đã tích hợp `AdminUsers` |
 | `/admin/stats`                    | GET    | Thống kê tài khoản theo role và trạng thái _(bỏ qua theo phạm vi đã chốt)_                                                       | —                                                 | Không triển khai    |
 
 ---
@@ -186,7 +188,7 @@ frontend/
 | Lịch sử đặt sân theo sân     | `/owner/courts/:id/bookings` | Tên sân/cơ sở ở đầu trang, bảng lịch sử mọi trạng thái, lọc trạng thái & khoảng ngày, thông tin người đặt (tên, SĐT)                | `OWNER`                        | `GET /owner/courts/{id}`, `GET /owner/courts/{id}/bookings`                                                                | Hoàn thành |
 | Quản lý booking (Owner)      | `/owner/bookings`            | Bảng booking thuộc sân Owner (chỉ xem, mặc định mới nhất trước), lọc trạng thái/cơ sở/sân/ngày                                      | `OWNER`                        | `GET /owner/bookings`, `GET /owner/facilities`, `GET /owner/courts`                                                        | Hoàn thành |
 | Dashboard Owner              | `/owner/dashboard`           | Thống kê lượt đặt theo ngày và doanh thu theo sân/cơ sở trong khoảng ngày chọn (biểu đồ `recharts` + thẻ tổng quan)                 | `OWNER`                        | `GET /owner/stats`                                                                                                         | Hoàn thành |
-| Quản lý tài khoản (Admin)    | `/admin/users`               | Bảng user có tìm kiếm, lọc role/status, phân trang, modal tạo Owner/User, đổi role, khóa/mở khóa (vô hiệu hóa trên dòng chính mình) | `ADMIN`                        | `GET/POST /admin/users`, `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/status`                                  | Chưa làm   |
+| Quản lý tài khoản (Admin)    | `/admin/users`               | Bảng user có tìm kiếm, lọc role/status, phân trang, modal tạo Owner/User, đổi role, khóa/mở khóa (vô hiệu hóa trên dòng chính mình) | `ADMIN`                        | `GET/POST /admin/users`, `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/status`                                  | Hoàn thành |
 | Không đủ quyền               | `/403`                       | Thông báo không đủ quyền truy cập + nút quay về trang chủ                                                                           | Đã đăng nhập                   | —                                                                                                                          | Hoàn thành |
 | Không tìm thấy trang         | `*`                          | Trang 404 thân thiện + nút quay về trang chủ                                                                                        | Public                         | —                                                                                                                          | Hoàn thành |
 
@@ -423,12 +425,12 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ### Giai đoạn 5: Khu vực Quản trị viên (Admin Portal)
 
-- [ ] **[FE-029] Xây dựng `adminApi.js`** — viết các hàm: `getUsers(params)`, `createUser(data)`, `updateUserRole(id, role)`, `updateUserStatus(id, status)`
+- [x] **[FE-029] Xây dựng `adminApi.js`** — viết các hàm: `getUsers(params)`, `createUser(data)`, `updateUserRole(id, role)`, `updateUserStatus(id, status)`
   - Tiêu chí hoàn thành: Khớp đủ 4 endpoint `/admin/users*` trong mục 7.1 (bỏ qua `/admin/stats` theo phạm vi đã chốt).
   - Phụ thuộc: `[FE-004]`
   - File liên quan: `frontend/src/api/adminApi.js`
 
-- [ ] **[FE-030] Xây dựng Trang Quản lý tài khoản (`/admin/users`)** — bảng user có ô tìm kiếm (tên, email), lọc theo `role` (`USER`, `OWNER`, `ADMIN`) và `status` (`ACTIVE`, `LOCKED`), phân trang; modal Tạo tài khoản `OWNER`/`USER` (họ tên, email, SĐT, mật khẩu khởi tạo ≥ 8 ký tự, role — map lỗi `EMAIL_EXISTS`); nút Đổi role (`USER` ↔ `OWNER`) và nút Khóa/Mở khóa có `ConfirmModal`; **vô hiệu hóa** các nút thao tác trên dòng của chính Admin hiện tại; hiển thị thông báo rõ khi gặp `409 OWNER_HAS_ACTIVE_DATA`
+- [x] **[FE-030] Xây dựng Trang Quản lý tài khoản (`/admin/users`)** — bảng user có ô tìm kiếm (tên, email), lọc theo `role` (`USER`, `OWNER`, `ADMIN`) và `status` (`ACTIVE`, `LOCKED`), phân trang; modal Tạo tài khoản `OWNER`/`USER` (họ tên, email, SĐT, mật khẩu khởi tạo ≥ 8 ký tự, role — map lỗi `EMAIL_EXISTS`); nút Đổi role (`USER` ↔ `OWNER`) và nút Khóa/Mở khóa có `ConfirmModal`; **vô hiệu hóa** các nút thao tác trên dòng của chính Admin hiện tại; hiển thị thông báo rõ khi gặp `409 OWNER_HAS_ACTIVE_DATA`
   - Tiêu chí hoàn thành: Tạo Owner, đổi role, khóa/mở khóa chạy đúng, tự refresh bảng + hiện toast; dòng của chính Admin không bấm khóa/đổi role được; bảng cuộn ngang tốt trên mobile.
   - Phụ thuộc: `[FE-006]`, `[FE-029]`
   - File liên quan: `frontend/src/pages/admin/AdminUsers.jsx`, `frontend/src/components/admin/CreateUserModal.jsx`
@@ -461,25 +463,27 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ## 7. Đang thực hiện (Current Focus)
 
-- **Đang làm:** Đã hoàn tất toàn bộ **Giai đoạn 4.5 (`[FE-028a]`–`[FE-028c]` — Sơ đồ cụm sân tương tác MVP với `react-konva`)**.
-- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 5 — Khu vực Quản trị viên):**
-  1. `[FE-029]` Xây dựng `adminApi.js`
-  2. `[FE-030]` Xây dựng Trang Quản lý tài khoản (`/admin/users`)
-  3. **Giai đoạn 6 (`[FE-032]`–`[FE-035]`):** Tích hợp BE thật, rà soát 4 trạng thái UX/lỗi, kiểm tra responsive & code-splitting, cập nhật `frontend/README.md`.
+- **Đang làm:** Đã hoàn tất toàn bộ **Giai đoạn 5 (`[FE-029]`–`[FE-030]` — Khu vực Quản trị viên `/admin/users`)**.
+- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 6 — Tích hợp BE, Hoàn thiện UX, Responsive & Bàn giao):**
+  1. `[FE-032]` Tích hợp end-to-end với Spring Boot Backend & tắt chế độ Mock _(phụ thuộc BE sẵn sàng — hiện `backend/` đang trống)_
+  2. `[FE-033]` Rà soát 4 trạng thái UX, Validation & xử lý mã lỗi toàn app
+  3. `[FE-034]` Kiểm tra Responsive (mobile/tablet/desktop), code-splitting & dọn dẹp Lint/Build
+  4. `[FE-035]` Cập nhật `frontend/README.md`
 
 ### Ghi chú phiên trước (2026-12-10)
 
 - **Việc dở dang:**
-  - Không có task code nào đang làm dở giữa chừng. Toàn bộ **Giai đoạn 4 (`[FE-023]`–`[FE-028]` — Khu vực Chủ sân / Owner Portal)** đã hoàn thành và pass `npm run lint` + `npm run build`.
-  - **Chưa commit:** Toàn bộ thay đổi của Giai đoạn 4 (`ownerApi.js`, `FacilityFormModal`, `OwnerFacilities`, `CourtFormModal`, `OwnerCourts`, `OwnerCourtBookings`, `OwnerBookings`, `OwnerDashboard`, `AppRoutes.jsx`, `package.json`/`package-lock.json` cài `recharts`), cùng `Pickleball Court Management System.md`, `frontend/frontend_progress.md` và `frontend/mock/db.json` đang ở working tree chưa commit (nhánh `dev-nam` đang đi trước `origin/dev-nam` 1 commit).
-  - Phiên tiếp theo cần chốt thứ tự làm tiếp: **Giai đoạn 4.5 (`[FE-028a]`–`[FE-028c]` Sơ đồ cụm sân MVP với `react-konva`)** hay **Giai đoạn 5 (`[FE-029]`–`[FE-030]` Khu vực Admin `/admin/users`)** trước.
+  - Không có task code nào đang làm dở giữa chừng. Toàn bộ **Giai đoạn 0–5 (`[FE-001]`–`[FE-030]`)** đã hoàn thành và pass `npm run lint` + `npm run build`; không còn `RoutePlaceholder` nào trong `AppRoutes.jsx`.
+  - **Chưa commit:** Toàn bộ thay đổi của **Giai đoạn 5** (`frontend/src/api/adminApi.js`, `frontend/src/components/admin/CreateUserModal.jsx`, `frontend/src/pages/admin/AdminUsers.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md`) đang ở working tree chưa commit trên nhánh `dev-nam`.
+  - Phiên tiếp theo cần chốt: **commit Giai đoạn 5**, rồi quyết định làm trước `[FE-033]`–`[FE-035]` trên Mock API (rà soát UX/lỗi, code-splitting & responsive, cập nhật `README.md`) hay chờ BE sẵn sàng để làm `[FE-032]` trước.
 - **Quyết định mới:**
-  - **Cảnh báo BR19 (chốt ngày 2026-12-10):** Khi Owner chuyển cơ sở sang `INACTIVE` hoặc sân sang `MAINTENANCE`, FE chỉ hiển thị **cảnh báo chung** (chặn đặt mới, booking sắp tới đã có giữ nguyên, Owner chủ động liên hệ khách nếu thay đổi), không gọi thêm API đếm số lượng booking sắp tới.
-  - Đã cài đặt **`recharts` `^3.11.3`** phục vụ `/owner/dashboard` (`[FE-028]`).
+  - Trên `/admin/users` (`[FE-030]`): nút đổi role (`USER` ↔ `OWNER`) bị vô hiệu hóa cho cả chính Admin hiện tại lẫn mọi tài khoản có role `ADMIN` (khớp FR-U5 và `mock/server.js`); nút khóa/mở khóa bị vô hiệu hóa trên dòng của chính Admin hiện tại.
+  - Modal xác nhận khóa/hạ quyền trên `/admin/users` hiển thị lưu ý nghiệp vụ BR14 (hủy `PENDING` khi khóa `USER`; ẩn cơ sở khi khóa `OWNER`) và BR20 (chặn hạ quyền `OWNER` khi còn cơ sở `ACTIVE` hoặc booking sắp tới).
+  - Không có thay đổi phạm vi so với các quyết định đã chốt trước đó (`/admin/stats` `[FE-031]` vẫn bỏ qua).
 - **Lỗi / lưu ý đã biết:**
-  - Không có lỗi lint/build (`npm run lint` và `npm run build` đều pass 100%).
-  - Kích thước bundle JS chính tăng lên ~1.275 kB (gzip ~365 kB) sau khi thêm `recharts`; sẽ áp dụng code-splitting / `React.lazy()` ở `[FE-034]` (riêng các component `react-konva` ở Giai đoạn 4.5 sẽ lazy-load ngay khi tạo).
-  - Cần kiểm tra `git diff frontend/mock/db.json` trước khi commit để tránh commit nhầm dữ liệu test cục bộ.
+  - Không có lỗi lint/build (`npm run lint` 0 lỗi/cảnh báo, `npm run build` pass trong 874ms).
+  - Kích thước bundle JS chính khoảng ~1.311 kB (gzip ~375 kB); cần áp dụng code-splitting / `React.lazy()` ở `[FE-034]`.
+  - Thư mục `backend/` hiện đang trống nên `[FE-032]` chưa thể tích hợp end-to-end với Spring Boot BE thật.
   - Vẫn còn 4 câu hỏi mở cần đồng bộ với team BE ở mục 10 (đặc biệt là cấu trúc DTO mục 7.2, tham số redirect cổng thanh toán và cột `map_layout`).
 
 ---
@@ -532,6 +536,8 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 | 2026-12-10 | `[FE-028a]` | Cài đặt `konva` (`^10.14.0`) & `react-konva` (`^19.3.2`) tương thích React 19; tạo `src/utils/mapLayoutHelper.js` (schema `mapLayout` với `version`/`canvas`/`boundary`/`courts`/`decorations`, preset màu sân & khối tiện ích, `parseMapLayout`, `validateMapLayout`, `serializeMapLayout`, `mergeCourtsIntoMapLayout`, `generateAutoLayout`, `hasRenderableMapLayout`, `snapToGrid`); thêm `updateFacilityMap(id, mapLayout)` vào `ownerApi.js`; bổ sung dữ liệu `mapLayout` mẫu cho cơ sở 1 & 2 trong `mock/db.json` và mở rộng `mock/server.js` (trả `mapLayout` trong `toFacilityDto`, thêm `PUT /api/owner/facilities/:id/map` có kiểm tra quyền `NOT_OWNER` 403 & validate 400) | `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/utils/mapLayoutHelper.js`, `frontend/src/api/ownerApi.js`, `frontend/mock/db.json`, `frontend/mock/server.js`, `frontend/frontend_progress.md` | Pass smoke test helper + Mock API (GET public/owner, PUT 200/400/403), `npm run lint` và `npm run build` |
 | 2026-12-10 | `[FE-028b]` | Xây dựng lõi đồ họa Konva dùng chung (`CourtShape.jsx` vẽ sân Pickleball gồm khung sân, khu kitchen, ô giao bóng, vạch lưới, badge tên sân & trạng thái `MAINTENANCE`; `DecorationShape.jsx` vẽ 6 khối tiện ích `PARKING`/`RECEPTION`/`RESTROOM`/`WALKWAY`/`GATE`/`LABEL`); xây dựng `FacilityMapViewer.jsx` hỗ trợ zoom (+/−/cuộn chuột), kéo pan, nút "Căn vừa màn hình", co giãn responsive theo container (`ResizeObserver`), chú thích trạng thái, tooltip nổi khi hover (tên sân, loại sân, giá/giờ, `StatusBadge`) và click sân chuyển `/courts/:id`; tích hợp lazy-load (`React.lazy` + `Suspense`) vào `FacilityDetail.jsx` (chỉ hiện khi cơ sở có `mapLayout`, giữ nguyên danh sách `CourtCard` bên dưới) | `frontend/src/components/map/CourtShape.jsx`, `frontend/src/components/map/DecorationShape.jsx`, `frontend/src/components/map/FacilityMapViewer.jsx`, `frontend/src/pages/FacilityDetail.jsx`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build`; tách chunk riêng `FacilityMapViewer` (~340 kB, gzip ~105 kB) không phình chunk trang chủ |
 | 2026-12-10 | `[FE-028c]` | Xây dựng `FacilityMapEditor.jsx` (lazy-load qua `React.lazy`) và trang `OwnerFacilityMap.jsx` (`/owner/facilities/:id/map`): sidebar danh sách sân của cơ sở (gắn theo `courtId`, chống gắn trùng), thư viện 6 khối tiện ích, canvas Konva có bật/tắt Snap-to-Grid + lưới nền, `Konva.Transformer` hỗ trợ resize & xoay 0°/90°, thanh thuộc tính (đổi nhãn, bảng màu sân, kích thước, hướng ngang/dọc, xóa phần tử + phím `Delete`), nút "Tự động xếp lưới", "Xóa trắng" & "Lưu sơ đồ" (`PUT /owner/facilities/{id}/map`), cảnh báo rời trang khi chưa lưu (`beforeunload` + `ConfirmModal`), xử lý 403/404; đăng ký route trong `AppRoutes.jsx` và gắn nút **"Sơ đồ sân"** trên bảng `OwnerFacilities.jsx` | `frontend/src/components/map/FacilityMapEditor.jsx`, `frontend/src/pages/owner/OwnerFacilityMap.jsx`, `frontend/src/pages/owner/OwnerFacilities.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 4.5; pass `npm run lint` (0 cảnh báo) và `npm run build` |
+| 2026-12-10 | `[FE-029]` | Xây dựng `adminApi.js` bao phủ đủ 4 endpoint `/admin/users*` mục 7.1 (`getUsers`, `createUser`, `updateUserRole`, `updateUserStatus`; bỏ qua `/admin/stats` theo phạm vi đã chốt), tự lọc query param rỗng (giữ `0`), chuẩn hóa payload tạo tài khoản (trim `fullName`/`phone`/`role`, lowercase/trim `email`, giữ nguyên `password`) và hỗ trợ `config` (`signal`) cho `useFetch` | `frontend/src/api/adminApi.js`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
+| 2026-12-10 | `[FE-030]` | Xây dựng `CreateUserModal.jsx` (Formik + `adminCreateUserSchema`, tạo tài khoản `OWNER`/`USER`, ẩn/hiện mật khẩu, map lỗi `400 VALIDATION_FAILED` & `409 EMAIL_EXISTS` vào field) và Trang Quản lý tài khoản `AdminUsers.jsx` (`/admin/users`: tìm kiếm debounce tên/email, lọc `role`/`status`, đồng bộ URL query params, bảng responsive có phân trang, đổi role `USER` ↔ `OWNER` & khóa/mở khóa qua `ConfirmModal` kèm lưu ý BR14/BR20, vô hiệu hóa thao tác trên dòng chính Admin & đổi role trên `ADMIN`, xử lý `409 OWNER_HAS_ACTIVE_DATA`, đủ 4 trạng thái UX); gắn route vào `AppRoutes.jsx` và gỡ bỏ `RoutePlaceholder` | `frontend/src/components/admin/CreateUserModal.jsx`, `frontend/src/pages/admin/AdminUsers.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 5; pass `npm run lint` và `npm run build` |
 
 ---
 

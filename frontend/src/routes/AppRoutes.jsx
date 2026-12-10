@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { Container } from 'react-bootstrap'
 import { Route, Routes, useNavigate } from 'react-router-dom'
 import { registerAuthHandlers } from '../api/axiosClient.js'
 import Layout from '../components/Layout.jsx'
@@ -19,18 +18,10 @@ import OwnerCourts from '../pages/owner/OwnerCourts.jsx'
 import OwnerDashboard from '../pages/owner/OwnerDashboard.jsx'
 import OwnerFacilities from '../pages/owner/OwnerFacilities.jsx'
 import OwnerFacilityMap from '../pages/owner/OwnerFacilityMap.jsx'
+import AdminUsers from '../pages/admin/AdminUsers.jsx'
 import { ROLES } from '../utils/constants.js'
 import GuestOnlyRoute from './GuestOnlyRoute.jsx'
 import ProtectedRoute from './ProtectedRoute.jsx'
-
-function RoutePlaceholder({ title }) {
-  return (
-    <Container className="py-5">
-      <h1 className="h4 fw-semibold mb-2">{title}</h1>
-      <p className="text-muted mb-0">Màn hình này sẽ được triển khai ở các task tiếp theo.</p>
-    </Container>
-  )
-}
 
 export function AppRoutes() {
   const navigate = useNavigate()
@@ -76,7 +67,7 @@ export function AppRoutes() {
 
         {/* Tuyến dành riêng cho Quản trị viên (ADMIN) */}
         <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
-          <Route path="/admin/users" element={<RoutePlaceholder title="Quản lý tài khoản" />} />
+          <Route path="/admin/users" element={<AdminUsers />} />
         </Route>
 
         {/* Trang không tìm thấy */}
