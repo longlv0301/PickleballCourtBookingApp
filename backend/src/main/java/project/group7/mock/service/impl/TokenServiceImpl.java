@@ -29,7 +29,7 @@ public class TokenServiceImpl implements project.group7.mock.service.TokenServic
                 .issuedAt(now)
                 .expiresAt(now.plus(24, ChronoUnit.HOURS)) // Token hết hạn sau 24 giờ
                 .subject(authentication.getName()) // Lưu email vào claim "sub"
-                .claim("scope", scope) // Lưu "ROLE_ADMIN" hoặc "ROLE_USER"
+                .claim("scope", scope) // Lưu "ROLE_ADMIN" || "ROLE_USER"
                 .build();
 
         return this.jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();

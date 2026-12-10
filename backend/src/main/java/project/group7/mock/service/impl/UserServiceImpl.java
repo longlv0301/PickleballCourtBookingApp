@@ -4,6 +4,9 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -92,6 +95,9 @@ public class UserServiceImpl implements UserDetailsService, project.group7.mock.
     @Transactional
     @Override
     public UserResponse createUser(UserCreateRequest request) {
+        if (request.getRole() == Role.ADMIN && !isCurrentUserAdmin()) {
+            throw new AccessDeniedException("Bạn không có quyền tạo tài khoản quản trị viên (ADMIN)");
+        }
         String normalizedEmail = normalizeEmail(request.getEmail());
         if (userRepository.existsByEmail(normalizedEmail)) {
             throw new IllegalArgumentException("Email đã được sử dụng: " + request.getEmail());
@@ -104,6 +110,15 @@ public class UserServiceImpl implements UserDetailsService, project.group7.mock.
         }
         var savedUser = userRepository.save(user);
         return modelMapper.map(savedUser, UserResponse.class);
+    }
+
+    private boolean isCurrentUserAdmin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_ADMIN"));
     }
 
     @Transactional
@@ -134,6 +149,16 @@ public class UserServiceImpl implements UserDetailsService, project.group7.mock.
     public void deleteUser(Long id) {
         userRepository.deleteById(id);
     }
+
+    @Transactional(readOnly = true)
+    @Override
+    public boolean isOwner(Long userId, String email) {
+        if (userId == null || email == null) return false;
+        return userRepository.findById(userId)
+                .map(user -> user.getEmail().equalsIgnoreCase(email.trim()))
+                .orElse(false);
+    }
+
 
     private User findUserEntityById(Long id) {
         return userRepository.findById(id)
