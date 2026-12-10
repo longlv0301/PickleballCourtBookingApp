@@ -40,4 +40,7 @@ public interface UserService {
 
     @Transactional
     void deleteUser(Long id);
+
+    @Transactional(readOnly = true)
+    boolean isOwner(Long userId, String email);
 }

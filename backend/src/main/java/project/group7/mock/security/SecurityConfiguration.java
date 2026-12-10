@@ -52,6 +52,12 @@ public class SecurityConfiguration {
                         // Các endpoint công khai không cần Token
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/users").permitAll()
+                        // Bắt buộc đăng nhập cho /me trước khi mở public toàn bộ GET /facilities/**
+                        .requestMatchers(HttpMethod.GET, "/api/v1/facilities/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/facilities/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/court-types/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/courts/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/bookings/booked-slots").permitAll()
                         .anyRequest().authenticated()
                 )
                 // Kích hoạt xác thực bằng RSA JWT + đẩy lỗi Token về GlobalExceptionHandler

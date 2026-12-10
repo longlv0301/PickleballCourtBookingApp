@@ -23,20 +23,32 @@ import project.group7.mock.exception.custom.ResourceNotFoundException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    // Xử lý IllegalArgumentException (Trùng email, sai mật khẩu cũ, dữ liệu không hợp lệ...)
+
+    // Tập hợp các message tiếng Anh mặc định của Spring Security cần dịch sang tiếng Việt
+    private static final Set<String> DEFAULT_SPRING_MESSAGES = Set.of(
+            "Access Denied",
+            "Bad credentials",
+            "User is disabled",
+            "Full authentication is required to access this resource"
+    );
+
+    //Lỗi tham số / nghiệp vụ (400) - Trùng email, sai mật khẩu cũ, trùng lịch đặt sân...
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
+        String message = resolveMessage(ex.getMessage(), "Tham số hoặc dữ liệu nghiệp vụ không hợp lệ");
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, message, request, null);
     }
 
     // Lỗi không tìm thấy dữ liệu nghiệp vụ (404)
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request, null);
+        String message = resolveMessage(ex.getMessage(), "Không tìm thấy tài nguyên được yêu cầu");
+        return buildErrorResponse(HttpStatus.NOT_FOUND, message, request, null);
     }
 
     // Lỗi gọi sai đường dẫn URL API (404) - Spring Boot 3.2+
@@ -45,10 +57,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.NOT_FOUND, "Đường dẫn API không tồn tại: " + request.getRequestURI(), request, null);
     }
 
-    // Lỗi nghiệp vụ chung (400) - Trùng lịch đặt sân, ngoài giờ mở cửa...
+    // Lỗi nghiệp vụ chung (400)
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
+        String message = resolveMessage(ex.getMessage(), "Yêu cầu không hợp lệ");
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, message, request, null);
     }
 
     // Lỗi Validate dữ liệu đầu vào @Valid (400)
@@ -69,13 +82,13 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.BAD_REQUEST, "Dữ liệu JSON gửi lên không đúng định dạng hoặc sai kiểu dữ liệu", request, null);
     }
 
-    // Lỗi gọi sai HTTP Method (405) - VD: API POST nhưng gọi GET
+    // Lỗi gọi sai HTTP Method (405)
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức " + ex.getMethod() + " không được hỗ trợ cho API này", request, null);
     }
 
-    // Lỗi vi phạm ràng buộc Database (409) - VD: Trùng email unique khi đăng ký
+    // Lỗi vi phạm ràng buộc Database (409)
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
         log.warn("Lỗi ràng buộc dữ liệu tại {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
@@ -85,25 +98,29 @@ public class GlobalExceptionHandler {
     // Lỗi đăng nhập sai tài khoản / mật khẩu (401)
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.UNAUTHORIZED, "Email hoặc mật khẩu không chính xác", request, null);
+        String message = resolveMessage(ex.getMessage(), "Email hoặc mật khẩu không chính xác");
+        return buildErrorResponse(HttpStatus.UNAUTHORIZED, message, request, null);
     }
 
     // Lỗi tài khoản bị khóa / chưa kích hoạt (403)
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ErrorResponse> handleDisabledAccount(DisabledException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.FORBIDDEN, "Tài khoản của bạn đã bị khóa hoặc chưa được kích hoạt", request, null);
+        String message = resolveMessage(ex.getMessage(), "Tài khoản của bạn đã bị khóa hoặc chưa được kích hoạt");
+        return buildErrorResponse(HttpStatus.FORBIDDEN, message, request, null);
     }
 
-    // Lỗi không có quyền truy cập (403) - Bắt cả từ Filter lẫn @PreAuthorize
+    // Lỗi không có quyền truy cập (403) - Bắt cả từ Filter, @PreAuthorize lẫn Service
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập tài nguyên này", request, null);
+        String message = resolveMessage(ex.getMessage(), "Bạn không có quyền truy cập tài nguyên này");
+        return buildErrorResponse(HttpStatus.FORBIDDEN, message, request, null);
     }
 
     // Lỗi xác thực chung từ Filter (401) - Chưa đăng nhập, Token hết hạn/không hợp lệ
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex, HttpServletRequest request) {
-        return buildErrorResponse(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập hoặc cung cấp Token hợp lệ", request, null);
+        String message = resolveMessage(ex.getMessage(), "Vui lòng đăng nhập hoặc cung cấp Token hợp lệ");
+        return buildErrorResponse(HttpStatus.UNAUTHORIZED, message, request, null);
     }
 
     // Lỗi hệ thống không xác định (500)
@@ -111,6 +128,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleAllUncaughtException(Exception ex, HttpServletRequest request) {
         log.error("Lỗi hệ thống không xác định tại {}: ", request.getRequestURI(), ex);
         return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau", request, null);
+    }
+
+    // Hàm dùng chung: Ưu tiên custom message từ code, nếu rỗng hoặc là message mặc định tiếng Anh thì dùng defaultMessage
+    private String resolveMessage(String rawMessage, String defaultMessage) {
+        if (rawMessage == null || rawMessage.isBlank()) {
+            return defaultMessage;
+        }
+        boolean isDefaultSpringMsg = DEFAULT_SPRING_MESSAGES.stream()
+                .anyMatch(defaultMsg -> defaultMsg.equalsIgnoreCase(rawMessage.trim()));
+        return isDefaultSpringMsg ? defaultMessage : rawMessage;
     }
 
     private ResponseEntity<ErrorResponse> buildErrorResponse(

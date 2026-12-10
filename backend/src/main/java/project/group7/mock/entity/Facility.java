@@ -50,6 +50,9 @@ public class Facility extends BaseEntity {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "map_layout", columnDefinition = "TEXT")
+    private String mapLayout;
+
     @Column(name = "image_url", length = 255)
     private String imageUrl;
 
