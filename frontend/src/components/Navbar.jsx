@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Badge, Button, Container, Nav, Navbar as BsNavbar } from 'react-bootstrap'
 import {
   Building2,
@@ -25,7 +25,7 @@ function getNavItemsByRole(isAuthenticated, role) {
 
   if (role === ROLES.OWNER) {
     return [
-      { to: '/owner/bookings', label: 'Booking', icon: ClipboardList, showPendingBadge: true },
+      { to: '/owner/bookings', label: 'Booking', icon: ClipboardList },
       { to: '/owner/facilities', label: 'Cơ sở', icon: Building2 },
       { to: '/owner/courts', label: 'Sân', icon: MapPin },
       { to: '/owner/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -48,31 +48,10 @@ function getNavItemsByRole(isAuthenticated, role) {
   ]
 }
 
-export function Navbar({ pendingBookingsCount = null }) {
+export function Navbar() {
   const { user, role, isAuthenticated, logout } = useAuth()
   const navigate = useNavigate()
   const [expanded, setExpanded] = useState(false)
-  const [eventPendingCount, setEventPendingCount] = useState(0)
-
-  const resolvedPendingCount =
-    typeof pendingBookingsCount === 'number' ? pendingBookingsCount : eventPendingCount
-
-  // Lắng nghe cập nhật số booking PENDING của Owner (sẽ được phát từ trang OwnerBookings ở [FE-027])
-  useEffect(() => {
-    if (typeof window === 'undefined' || role !== ROLES.OWNER) return undefined
-
-    const handlePendingUpdated = (event) => {
-      const nextCount = Number(event?.detail?.count)
-      if (!Number.isNaN(nextCount) && nextCount >= 0) {
-        setEventPendingCount(nextCount)
-      }
-    }
-
-    window.addEventListener('owner:pending-bookings-updated', handlePendingUpdated)
-    return () => {
-      window.removeEventListener('owner:pending-bookings-updated', handlePendingUpdated)
-    }
-  }, [role])
 
   const navItems = getNavItemsByRole(isAuthenticated, role)
   const brandTarget = isAuthenticated ? ROLE_DEFAULT_ROUTE[role] || '/' : '/'
@@ -125,11 +104,6 @@ export function Navbar({ pendingBookingsCount = null }) {
                 >
                   <Icon size={16} />
                   <span>{item.label}</span>
-                  {item.showPendingBadge && resolvedPendingCount > 0 && (
-                    <Badge bg="danger" pill className="ms-1">
-                      {resolvedPendingCount > 99 ? '99+' : resolvedPendingCount}
-                    </Badge>
-                  )}
                 </Nav.Link>
               )
             })}

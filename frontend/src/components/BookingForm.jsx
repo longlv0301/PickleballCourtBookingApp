@@ -7,15 +7,19 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  CreditCard,
+  History,
   Info,
   LogIn,
+  PlusCircle,
   RefreshCw,
   Send,
 } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import bookingApi from '../api/bookingApi.js'
 import courtApi from '../api/courtApi.js'
+import CountdownTimer from './CountdownTimer.jsx'
 import ErrorMessage from './ErrorMessage.jsx'
 import Loading from './Loading.jsx'
 import { useAuth } from '../hooks/useAuth.js'
@@ -29,12 +33,14 @@ import {
   MAX_BOOKING_HOURS,
   MIN_BOOKING_HOURS,
   OPENING_HOUR,
+  PAYMENT_HOLD_MINUTES,
 } from '../utils/constants.js'
 import { extractApiError, getErrorMessage, mapApiErrorsToFormik } from '../utils/errorHelper.js'
 import { formatCurrency } from '../utils/formatCurrency.js'
 import {
   formatDate,
   formatTime,
+  formatTimeRange,
   getTodayApiDate,
   isBookingPastStart,
   parseApiDate,
@@ -112,6 +118,10 @@ export function BookingForm({ court, onCourtStatusChanged }) {
   const { isAuthenticated } = useAuth()
   const [submitError, setSubmitError] = useState('')
   const [nowTimestamp, setNowTimestamp] = useState(() => Date.now())
+  const [createdBooking, setCreatedBooking] = useState(null)
+  const [createdBookingExpired, setCreatedBookingExpired] = useState(false)
+  const [paying, setPaying] = useState(false)
+  const [payError, setPayError] = useState('')
 
   const courtId = court?.id
   const pricePerHour = court?.pricePerHour ?? 0
@@ -171,7 +181,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
       note: restoredDraft?.note || '',
     },
     validationSchema: bookingSchema,
-    onSubmit: async (values, { setFieldError }) => {
+    onSubmit: async (values, { setFieldError, setFieldValue, setFieldTouched }) => {
       setSubmitError('')
 
       if (isNotBookable) {
@@ -207,7 +217,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
       }
 
       try {
-        await bookingApi.createBooking({
+        const created = await bookingApi.createBooking({
           courtId,
           bookingDate: values.bookingDate,
           startTime: values.startTime,
@@ -215,12 +225,27 @@ export function BookingForm({ court, onCourtStatusChanged }) {
           note: values.note,
         })
 
-        toast.success('Đặt sân thành công! Đơn đặt sân đang chờ chủ sân duyệt.')
-        navigate('/my-bookings')
+        setCreatedBooking(created)
+        setCreatedBookingExpired(false)
+        setPayError('')
+        setFieldValue('startTime', '')
+        setFieldValue('endTime', '')
+        setFieldValue('note', '')
+        setFieldTouched('startTime', false)
+        setFieldTouched('endTime', false)
+        refetchAvailability()
+
+        toast.success(
+          `Đặt sân thành công! Vui lòng thanh toán trong vòng ${PAYMENT_HOLD_MINUTES} phút để hệ thống xác nhận.`,
+        )
       } catch (error) {
         const { status, code } = extractApiError(error)
 
-        if (status === 409) {
+        if (
+          status === 409 ||
+          code === ERROR_CODES.BOOKING_OVERLAP ||
+          code === ERROR_CODES.COURT_NOT_BOOKABLE
+        ) {
           const message = getErrorMessage(error, 'Không thể đặt khung giờ này. Vui lòng thử lại.')
           setSubmitError(message)
           toast.error(message)
@@ -414,6 +439,151 @@ export function BookingForm({ court, onCourtStatusChanged }) {
     formik.handleSubmit(event)
   }
 
+  const handleCreatedBookingExpire = () => {
+    setCreatedBookingExpired(true)
+    setPayError(`Đơn đặt sân đã quá hạn thanh toán ${PAYMENT_HOLD_MINUTES} phút và đã tự động hết hạn.`)
+    refetchAvailability()
+  }
+
+  const handlePayNow = async () => {
+    if (!createdBooking?.id || paying || createdBookingExpired) return
+    setPaying(true)
+    setPayError('')
+    try {
+      const result = await bookingApi.payBooking(createdBooking.id)
+      if (result?.paymentUrl) {
+        window.location.assign(result.paymentUrl)
+        return
+      }
+      setPayError('Không nhận được liên kết thanh toán từ hệ thống. Vui lòng thử lại.')
+    } catch (error) {
+      const { code } = extractApiError(error)
+      const message = getErrorMessage(error, 'Không thể khởi tạo thanh toán. Vui lòng thử lại.')
+      setPayError(message)
+      toast.error(message)
+      if (code === ERROR_CODES.BOOKING_EXPIRED) {
+        setCreatedBookingExpired(true)
+        refetchAvailability()
+      }
+    } finally {
+      setPaying(false)
+    }
+  }
+
+  const handleResetCreatedBooking = () => {
+    setCreatedBooking(null)
+    setCreatedBookingExpired(false)
+    setPayError('')
+    refetchAvailability()
+  }
+
+  if (createdBooking) {
+    return (
+      <div className="d-flex flex-column gap-3">
+        <Alert
+          variant={createdBookingExpired ? 'warning' : 'success'}
+          className="mb-0 d-flex align-items-start gap-2"
+        >
+          {createdBookingExpired ? (
+            <AlertCircle size={18} className="flex-shrink-0 mt-1" />
+          ) : (
+            <CheckCircle2 size={18} className="flex-shrink-0 mt-1" />
+          )}
+          <div className="small">
+            <div className="fw-semibold mb-1">
+              {createdBookingExpired
+                ? `Đơn #${createdBooking.id} đã hết hạn thanh toán`
+                : `Giữ chỗ thành công — Đơn #${createdBooking.id}`}
+            </div>
+            <div>
+              {createdBookingExpired
+                ? 'Khung giờ đã được giải phóng. Bạn có thể chọn lại khung giờ khác.'
+                : 'Vui lòng hoàn tất thanh toán trước khi hết thời gian giữ chỗ để hệ thống tự động xác nhận sân.'}
+            </div>
+          </div>
+        </Alert>
+
+        <div className="border rounded-3 p-3 bg-light small">
+          <div className="d-flex justify-content-between mb-1">
+            <span className="text-secondary">Ngày chơi:</span>
+            <strong className="text-dark">{formatDate(createdBooking.bookingDate)}</strong>
+          </div>
+          <div className="d-flex justify-content-between mb-1">
+            <span className="text-secondary">Khung giờ:</span>
+            <strong className="text-dark">
+              {formatTimeRange(createdBooking.startTime, createdBooking.endTime)}
+            </strong>
+          </div>
+          <div className="d-flex justify-content-between mb-2">
+            <span className="text-secondary">Tổng thanh toán:</span>
+            <strong className="text-primary fs-6">
+              {formatCurrency(createdBooking.totalPrice)}
+            </strong>
+          </div>
+          <div className="d-flex justify-content-between align-items-center pt-2 border-top">
+            <span className="text-secondary">Thời gian còn lại:</span>
+            <CountdownTimer
+              expiresAt={createdBooking.expiresAt}
+              onExpire={handleCreatedBookingExpire}
+              expiredText="Đã hết hạn"
+            />
+          </div>
+        </div>
+
+        {payError && (
+          <Alert variant="danger" className="small py-2 px-3 mb-0">
+            {payError}
+          </Alert>
+        )}
+
+        <div className="d-grid gap-2">
+          {!createdBookingExpired && (
+            <Button
+              type="button"
+              variant="success"
+              className="py-2 fw-medium d-inline-flex align-items-center justify-content-center gap-2"
+              disabled={paying}
+              onClick={handlePayNow}
+            >
+              {paying ? (
+                <>
+                  <Spinner animation="border" size="sm" role="status" aria-hidden="true" />
+                  <span>Đang chuyển đến cổng thanh toán...</span>
+                </>
+              ) : (
+                <>
+                  <CreditCard size={16} />
+                  <span>Thanh toán ngay</span>
+                </>
+              )}
+            </Button>
+          )}
+
+          <Button
+            as={Link}
+            to="/my-bookings"
+            variant="outline-primary"
+            className="d-inline-flex align-items-center justify-content-center gap-2"
+          >
+            <History size={16} />
+            <span>Xem lịch sử đặt sân</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline-secondary"
+            size="sm"
+            className="d-inline-flex align-items-center justify-content-center gap-1"
+            onClick={handleResetCreatedBooking}
+          >
+            <PlusCircle size={15} />
+            <span>Đặt khung giờ khác</span>
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <Form noValidate onSubmit={handleFormSubmit}>
       {isNotBookable && (
@@ -509,11 +679,11 @@ export function BookingForm({ court, onCourtStatusChanged }) {
           </span>
           <span className="d-inline-flex align-items-center gap-1">
             <span className="booking-legend-dot booking-legend-pending" />
-            <span>Chờ duyệt</span>
+            <span>Chờ thanh toán</span>
           </span>
           <span className="d-inline-flex align-items-center gap-1">
             <span className="booking-legend-dot booking-legend-approved" />
-            <span>Đã duyệt</span>
+            <span>Đã xác nhận</span>
           </span>
           <span className="d-inline-flex align-items-center gap-1">
             <span className="booking-legend-dot booking-legend-past" />
@@ -552,10 +722,10 @@ export function BookingForm({ court, onCourtStatusChanged }) {
                   stateLabel = 'Đã qua'
                 } else if (slot.state === SLOT_STATE.APPROVED) {
                   tileClass += ' booking-slot-approved'
-                  stateLabel = 'Đã duyệt'
+                  stateLabel = 'Đã xác nhận'
                 } else if (slot.state === SLOT_STATE.PENDING) {
                   tileClass += ' booking-slot-pending'
-                  stateLabel = 'Chờ duyệt'
+                  stateLabel = 'Chờ thanh toán'
                 } else if (isSelected) {
                   tileClass += ' booking-slot-selected'
                   stateLabel = 'Đang chọn'
@@ -610,9 +780,9 @@ export function BookingForm({ court, onCourtStatusChanged }) {
               {hourlySlots.map((slot) => {
                 const suffix =
                   slot.state === SLOT_STATE.APPROVED
-                    ? ' (Đã duyệt)'
+                    ? ' (Đã xác nhận)'
                     : slot.state === SLOT_STATE.PENDING
-                      ? ' (Chờ duyệt)'
+                      ? ' (Chờ thanh toán)'
                       : slot.state === SLOT_STATE.PAST
                         ? ' (Đã qua giờ)'
                         : ''

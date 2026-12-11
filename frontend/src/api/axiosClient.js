@@ -5,7 +5,7 @@ import { ERROR_MESSAGES_VI, extractApiError } from '../utils/errorHelper.js'
 
 export const AUTH_LOGOUT_EVENT = 'auth:logout'
 
-const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8080/api'
+const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:8080/api/v1'
 
 let authHandlers = {
   onLogout: null,
@@ -77,6 +77,13 @@ const axiosClient = axios.create({
 
 axiosClient.interceptors.request.use(
   (config) => {
+    if (config.publicEndpoint) {
+      if (config.headers?.Authorization) {
+        delete config.headers.Authorization
+      }
+      return config
+    }
+
     const token = getStoredToken()
     if (token) {
       config.headers = config.headers || {}

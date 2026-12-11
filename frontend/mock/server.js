@@ -23,7 +23,11 @@ const DEFAULT_DISTRICTS = [
 
 const SEED_DEMO_PASSWORDS = new Set(['Password123', 'Secret123'])
 const JWT_SECRET = 'pickleball-mock-jwt-secret-2026'
+const PAYMENT_SECRET = 'pickleball-mock-payment-hmac-secret-2026'
 const TOKEN_TTL_SECONDS = 24 * 60 * 60
+const PAYMENT_HOLD_MINUTES = 10
+const MAX_PENDING_BOOKINGS = 2
+const DEFAULT_FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173'
 const ALLOWED_SORTS = new Set(['price', 'name', 'bookingDate'])
 
 function parsePort() {
@@ -146,6 +150,29 @@ function sendError(res, status, code, message, errors = []) {
   sendJson(res, status, { status, code, message, errors })
 }
 
+function sendHtml(res, status, html) {
+  res.writeHead(status, {
+    'Content-Type': 'text/html; charset=utf-8',
+  })
+  res.end(html)
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function signPaymentPayload({ bookingId, paymentRef, amount, resultCode }) {
+  return crypto
+    .createHmac('sha256', PAYMENT_SECRET)
+    .update(`${bookingId}|${paymentRef}|${amount}|${resultCode}`)
+    .digest('hex')
+}
+
 async function readBody(req) {
   const chunks = []
   for await (const chunk of req) {
@@ -181,6 +208,7 @@ function toFacilityDto(facility) {
     description: facility.description ?? '',
     imageUrl: facility.imageUrl ?? '',
     status: facility.status,
+    mapLayout: facility.mapLayout ?? null,
     createdAt: facility.createdAt,
     updatedAt: facility.updatedAt,
   }
@@ -220,12 +248,56 @@ function parseBookingStartDateTime(bookingDate, startTime) {
   return new Date(`${bookingDate}T${startTime}:00+07:00`)
 }
 
+function computeExpiresAt(bookingDate, startTime, nowMs = Date.now()) {
+  const holdDeadlineMs = nowMs + PAYMENT_HOLD_MINUTES * 60 * 1000
+  const startMs = parseBookingStartDateTime(bookingDate, startTime).getTime()
+  return new Date(Math.min(holdDeadlineMs, startMs)).toISOString()
+}
+
+function isBookingExpired(booking, nowMs = Date.now()) {
+  if (booking.expiresAt) {
+    const expiresMs = new Date(booking.expiresAt).getTime()
+    if (Number.isFinite(expiresMs)) {
+      return expiresMs <= nowMs
+    }
+  }
+  return parseBookingStartDateTime(booking.bookingDate, booking.startTime).getTime() <= nowMs
+}
+
+function isPendingActive(booking, nowMs = Date.now()) {
+  return booking.status === 'PENDING' && !isBookingExpired(booking, nowMs)
+}
+
+function expireOverdueBookings(db, nowMs = Date.now()) {
+  let changed = false
+  const timestamp = new Date(nowMs).toISOString()
+  for (const booking of db.bookings) {
+    if (booking.status === 'PENDING' && isBookingExpired(booking, nowMs)) {
+      booking.status = 'EXPIRED'
+      booking.updatedAt = timestamp
+      changed = true
+    }
+  }
+  if (changed) {
+    writeDb(db)
+  }
+}
+
+function isOwnerActive(facility, db) {
+  const owner = db.users.find((u) => String(u.id) === String(facility.ownerId))
+  return Boolean(owner && owner.status !== 'LOCKED')
+}
+
 function isBookingUpcoming(booking) {
   return parseBookingStartDateTime(booking.bookingDate, booking.startTime).getTime() > Date.now()
 }
 
-function computeCanCancel(booking) {
-  return (booking.status === 'PENDING' || booking.status === 'APPROVED') && isBookingUpcoming(booking)
+function computeCanPay(booking, nowMs = Date.now()) {
+  return isPendingActive(booking, nowMs)
+}
+
+function computeCanCancel(booking, nowMs = Date.now()) {
+  return isPendingActive(booking, nowMs)
 }
 
 function toBookingDto(booking, db, { includeUserContact = false } = {}) {
@@ -234,6 +306,7 @@ function toBookingDto(booking, db, { includeUserContact = false } = {}) {
     ? db.facilities.find((f) => String(f.id) === String(court.facilityId))
     : null
   const user = db.users.find((u) => String(u.id) === String(booking.userId))
+  const nowMs = Date.now()
 
   const dto = {
     id: Number(booking.id),
@@ -248,8 +321,11 @@ function toBookingDto(booking, db, { includeUserContact = false } = {}) {
     totalPrice: Number(booking.totalPrice),
     status: booking.status,
     note: booking.note ?? null,
-    decisionNote: booking.decisionNote ?? null,
-    canCancel: computeCanCancel(booking),
+    expiresAt: booking.expiresAt ?? null,
+    paidAt: booking.paidAt ?? null,
+    paymentRef: booking.paymentRef ?? null,
+    canPay: computeCanPay(booking, nowMs),
+    canCancel: computeCanCancel(booking, nowMs),
     createdAt: booking.createdAt,
     updatedAt: booking.updatedAt,
   }
@@ -380,8 +456,162 @@ async function handleRequest(req, res) {
   const searchParams = parsedUrl.searchParams
   const method = req.method.toUpperCase()
   const db = readDb()
+  expireOverdueBookings(db)
 
   try {
+    // 0. GET /mock-payment (Giả lập trang cổng thanh toán sandbox)
+    if (method === 'GET' && pathname === '/mock-payment') {
+      const bookingId = String(searchParams.get('bookingId') || '').trim()
+      const returnUrlRaw = String(searchParams.get('returnUrl') || `${DEFAULT_FRONTEND_URL}/payment/result`).trim()
+      const booking = db.bookings.find((b) => String(b.id) === bookingId)
+
+      if (!booking) {
+        sendHtml(
+          res,
+          404,
+          `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Không tìm thấy đơn thanh toán</title></head><body style="font-family:system-ui,sans-serif;padding:2rem;text-align:center"><h2>Không tìm thấy đơn đặt sân #${escapeHtml(bookingId)}</h2><p><a href="${escapeHtml(returnUrlRaw)}">Quay lại ứng dụng</a></p></body></html>`,
+        )
+        return
+      }
+
+      const dto = toBookingDto(booking, db)
+      const paymentRef = `MOCK${Date.now()}`
+      const successSignature = signPaymentPayload({
+        bookingId: dto.id,
+        paymentRef,
+        amount: dto.totalPrice,
+        resultCode: '00',
+      })
+      const canPayNow = computeCanPay(booking)
+      const formattedPrice = `${dto.totalPrice.toLocaleString('vi-VN')} ₫`
+
+      const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cổng thanh toán Sandbox — Đơn #${dto.id}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f3f6fb; margin: 0; padding: 24px; color: #1e293b; }
+    .card { max-width: 520px; margin: 24px auto; background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); overflow: hidden; }
+    .header { background: linear-gradient(135deg, #0d6efd, #0a58ca); color: #fff; padding: 20px 24px; }
+    .header h1 { margin: 0; font-size: 1.25rem; }
+    .header p { margin: 6px 0 0; opacity: 0.9; font-size: 0.9rem; }
+    .body { padding: 24px; }
+    .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eef2f7; gap: 12px; }
+    .row:last-of-type { border-bottom: none; }
+    .label { color: #64748b; font-size: 0.9rem; }
+    .value { font-weight: 600; text-align: right; }
+    .amount { color: #0d6efd; font-size: 1.15rem; }
+    .timer { margin: 16px 0; padding: 12px 14px; border-radius: 8px; background: #fff8e1; border: 1px solid #ffe082; color: #7c4d00; font-size: 0.92rem; text-align: center; }
+    .alert { margin: 16px 0; padding: 12px 14px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 0.92rem; }
+    .actions { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+    button { flex: 1; min-width: 180px; border: none; border-radius: 8px; padding: 12px 16px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-success { background: #198754; color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #157347; }
+    .btn-cancel { background: #e2e8f0; color: #334155; }
+    .btn-cancel:hover:not(:disabled) { background: #cbd5e1; }
+    .note { margin-top: 16px; font-size: 0.82rem; color: #64748b; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h1>Cổng thanh toán Sandbox (Mock)</h1>
+      <p>Hệ thống Đặt sân Pickleball — Xác nhận tự động qua Webhook</p>
+    </div>
+    <div class="body">
+      <div class="row"><span class="label">Mã đơn đặt sân</span><span class="value">#${dto.id}</span></div>
+      <div class="row"><span class="label">Sân</span><span class="value">${escapeHtml(dto.courtName)}</span></div>
+      <div class="row"><span class="label">Cơ sở</span><span class="value">${escapeHtml(dto.facilityName)}</span></div>
+      <div class="row"><span class="label">Ngày chơi</span><span class="value">${escapeHtml(dto.bookingDate)}</span></div>
+      <div class="row"><span class="label">Khung giờ</span><span class="value">${escapeHtml(dto.startTime)} - ${escapeHtml(dto.endTime)}</span></div>
+      <div class="row"><span class="label">Trạng thái hiện tại</span><span class="value">${escapeHtml(dto.status)}</span></div>
+      <div class="row"><span class="label">Số tiền thanh toán</span><span class="value amount">${escapeHtml(formattedPrice)}</span></div>
+
+      ${
+        canPayNow
+          ? '<div class="timer" id="timer">Thời gian thanh toán còn lại: <strong id="countdown">--:--</strong></div>'
+          : '<div class="alert">Đơn đặt sân này không còn ở trạng thái chờ thanh toán hoặc đã quá hạn.</div>'
+      }
+      <div class="alert" id="errorBox" style="display:none"></div>
+
+      <div class="actions">
+        <button id="paySuccessBtn" class="btn-success" ${canPayNow ? '' : 'disabled'}>Thanh toán thành công</button>
+        <button id="payFailBtn" class="btn-cancel">Hủy / Thanh toán thất bại</button>
+      </div>
+      <p class="note">Trang mô phỏng cổng thanh toán dùng cho môi trường phát triển nội bộ.</p>
+    </div>
+  </div>
+  <script>
+    const bookingId = ${JSON.stringify(dto.id)};
+    const paymentRef = ${JSON.stringify(paymentRef)};
+    const amount = ${JSON.stringify(dto.totalPrice)};
+    const signature = ${JSON.stringify(successSignature)};
+    const returnUrl = ${JSON.stringify(returnUrlRaw)};
+    const expiresAt = ${JSON.stringify(dto.expiresAt)};
+    const paySuccessBtn = document.getElementById('paySuccessBtn');
+    const payFailBtn = document.getElementById('payFailBtn');
+    const errorBox = document.getElementById('errorBox');
+    const countdownEl = document.getElementById('countdown');
+
+    function buildRedirect(params) {
+      const url = new URL(returnUrl);
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)));
+      return url.toString();
+    }
+
+    if (countdownEl && expiresAt) {
+      const tick = () => {
+        const diffSec = Math.max(0, Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000));
+        const mm = String(Math.floor(diffSec / 60)).padStart(2, '0');
+        const ss = String(diffSec % 60).padStart(2, '0');
+        countdownEl.textContent = mm + ':' + ss;
+        if (diffSec <= 0) {
+          paySuccessBtn.disabled = true;
+          document.getElementById('timer').textContent = 'Đơn đặt sân đã quá hạn thanh toán.';
+        }
+      };
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    paySuccessBtn.addEventListener('click', async () => {
+      paySuccessBtn.disabled = true;
+      payFailBtn.disabled = true;
+      errorBox.style.display = 'none';
+      try {
+        const resp = await fetch('/api/payments/webhook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bookingId, paymentRef, amount, resultCode: '00', signature }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          errorBox.textContent = data.message || 'Thanh toán thất bại.';
+          errorBox.style.display = 'block';
+          payFailBtn.disabled = false;
+          return;
+        }
+        window.location.href = buildRedirect({ bookingId, resultCode: '00', paymentRef });
+      } catch {
+        errorBox.textContent = 'Không thể kết nối máy chủ xác nhận thanh toán.';
+        errorBox.style.display = 'block';
+        paySuccessBtn.disabled = false;
+        payFailBtn.disabled = false;
+      }
+    });
+
+    payFailBtn.addEventListener('click', () => {
+      window.location.href = buildRedirect({ bookingId, resultCode: '24' });
+    });
+  </script>
+</body>
+</html>`
+      sendHtml(res, 200, html)
+      return
+    }
     // 1. POST /api/auth/register
     if (method === 'POST' && pathname === '/api/auth/register') {
       const body = await readBody(req)
@@ -542,7 +772,7 @@ async function handleRequest(req, res) {
       const district = (searchParams.get('district') || '').trim()
 
       const filtered = db.facilities
-        .filter((f) => f.status === 'ACTIVE')
+        .filter((f) => f.status === 'ACTIVE' && isOwnerActive(f, db))
         .filter((f) => !district || f.district === district)
         .filter(
           (f) =>
@@ -560,7 +790,7 @@ async function handleRequest(req, res) {
     let params = matchRoute(pathname, '/api/facilities/:id')
     if (method === 'GET' && params) {
       const facility = db.facilities.find(
-        (f) => String(f.id) === String(params.id) && f.status === 'ACTIVE',
+        (f) => String(f.id) === String(params.id) && f.status === 'ACTIVE' && isOwnerActive(f, db),
       )
       if (!facility) {
         sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy cơ sở')
@@ -589,7 +819,9 @@ async function handleRequest(req, res) {
       const maxPrice = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : null
 
       const activeFacilityIds = new Set(
-        db.facilities.filter((f) => f.status === 'ACTIVE').map((f) => String(f.id)),
+        db.facilities
+          .filter((f) => f.status === 'ACTIVE' && isOwnerActive(f, db))
+          .map((f) => String(f.id)),
       )
 
       let list = db.courts
@@ -640,7 +872,7 @@ async function handleRequest(req, res) {
           (b) =>
             String(b.courtId) === String(court.id) &&
             b.bookingDate === date &&
-            (b.status === 'PENDING' || b.status === 'APPROVED'),
+            (b.status === 'APPROVED' || isPendingActive(b)),
         )
         .sort((a, b) => a.startTime.localeCompare(b.startTime))
         .map((b) => ({
@@ -662,7 +894,7 @@ async function handleRequest(req, res) {
         return
       }
       const facility = db.facilities.find((f) => String(f.id) === String(court.facilityId))
-      if (!facility || facility.status !== 'ACTIVE') {
+      if (!facility || facility.status !== 'ACTIVE' || !isOwnerActive(facility, db)) {
         sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy sân')
         return
       }
@@ -735,10 +967,15 @@ async function handleRequest(req, res) {
       }
 
       const pendingCount = db.bookings.filter(
-        (b) => String(b.userId) === String(user.id) && b.status === 'PENDING',
+        (b) => String(b.userId) === String(user.id) && isPendingActive(b),
       ).length
-      if (pendingCount >= 5) {
-        sendError(res, 409, 'TOO_MANY_PENDING', 'Bạn đang có tối đa 5 booking chờ duyệt')
+      if (pendingCount >= MAX_PENDING_BOOKINGS) {
+        sendError(
+          res,
+          409,
+          'TOO_MANY_PENDING',
+          `Bạn đã đạt giới hạn tối đa ${MAX_PENDING_BOOKINGS} đơn đặt sân đang chờ thanh toán`,
+        )
         return
       }
 
@@ -746,7 +983,7 @@ async function handleRequest(req, res) {
         (b) =>
           String(b.courtId) === String(court.id) &&
           b.bookingDate === bookingDate &&
-          (b.status === 'PENDING' || b.status === 'APPROVED') &&
+          (b.status === 'APPROVED' || isPendingActive(b)) &&
           startTime < b.endTime &&
           endTime > b.startTime,
       )
@@ -756,7 +993,8 @@ async function handleRequest(req, res) {
       }
 
       const duration = endHour - startHour
-      const timestamp = nowIso()
+      const nowMs = Date.now()
+      const timestamp = new Date(nowMs).toISOString()
       const newBooking = {
         id: nextId(db.bookings),
         userId: String(user.id),
@@ -767,7 +1005,9 @@ async function handleRequest(req, res) {
         totalPrice: duration * Number(court.pricePerHour),
         status: 'PENDING',
         note,
-        decisionNote: null,
+        expiresAt: computeExpiresAt(bookingDate, startTime, nowMs),
+        paidAt: null,
+        paymentRef: null,
         createdAt: timestamp,
         updatedAt: timestamp,
       }
@@ -820,7 +1060,48 @@ async function handleRequest(req, res) {
       return
     }
 
-    // 15. PATCH /api/bookings/:id/cancel
+    // 15. POST /api/bookings/:id/pay
+    params = matchRoute(pathname, '/api/bookings/:id/pay')
+    if (method === 'POST' && params) {
+      const user = authenticate(req, res, db, ['USER', 'OWNER', 'ADMIN'])
+      if (!user) return
+      const booking = db.bookings.find((b) => String(b.id) === String(params.id))
+      if (!booking) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy booking')
+        return
+      }
+      if (String(booking.userId) !== String(user.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Bạn không có quyền thanh toán booking này')
+        return
+      }
+      if (booking.status === 'EXPIRED' || (booking.status === 'PENDING' && isBookingExpired(booking))) {
+        sendError(res, 409, 'BOOKING_EXPIRED', 'Đơn đặt sân đã quá hạn thanh toán 10 phút')
+        return
+      }
+      if (booking.status !== 'PENDING') {
+        sendError(
+          res,
+          409,
+          'INVALID_BOOKING_STATE',
+          'Đơn đặt sân không còn ở trạng thái chờ thanh toán',
+        )
+        return
+      }
+
+      const frontendOrigin = req.headers.origin || DEFAULT_FRONTEND_URL
+      const returnUrl = `${frontendOrigin.replace(/\/+$/, '')}/payment/result`
+      const host = req.headers.host || `localhost:${port}`
+      const paymentUrl = `http://${host}/mock-payment?bookingId=${encodeURIComponent(booking.id)}&returnUrl=${encodeURIComponent(returnUrl)}`
+
+      sendJson(res, 200, {
+        bookingId: Number(booking.id),
+        paymentUrl,
+        expiresAt: booking.expiresAt,
+      })
+      return
+    }
+
+    // 16. PATCH /api/bookings/:id/cancel
     params = matchRoute(pathname, '/api/bookings/:id/cancel')
     if (method === 'PATCH' && params) {
       const user = authenticate(req, res, db, ['USER', 'OWNER', 'ADMIN'])
@@ -834,12 +1115,16 @@ async function handleRequest(req, res) {
         sendError(res, 403, 'NOT_OWNER', 'Bạn không có quyền hủy booking này')
         return
       }
-      if (!computeCanCancel(booking)) {
+      if (booking.status === 'EXPIRED' || (booking.status === 'PENDING' && isBookingExpired(booking))) {
+        sendError(res, 409, 'BOOKING_EXPIRED', 'Đơn đặt sân đã quá hạn thanh toán 10 phút')
+        return
+      }
+      if (booking.status !== 'PENDING') {
         sendError(
           res,
           409,
           'INVALID_BOOKING_STATE',
-          'Booking không thể hủy do đã qua giờ hoặc không ở trạng thái hợp lệ',
+          'Chỉ có thể hủy đơn đặt sân khi còn ở trạng thái chờ thanh toán',
         )
         return
       }
@@ -851,7 +1136,7 @@ async function handleRequest(req, res) {
       return
     }
 
-    // 16. GET /api/bookings/:id
+    // 17. GET /api/bookings/:id
     params = matchRoute(pathname, '/api/bookings/:id')
     if (method === 'GET' && params) {
       const user = authenticate(req, res, db, ['USER', 'OWNER', 'ADMIN'])
@@ -866,6 +1151,74 @@ async function handleRequest(req, res) {
         return
       }
       sendJson(res, 200, toBookingDto(booking, db))
+      return
+    }
+
+    // 18. POST /api/payments/webhook (IPN từ cổng thanh toán sandbox)
+    if (method === 'POST' && pathname === '/api/payments/webhook') {
+      const body = await readBody(req)
+      const bookingId = Number(body.bookingId)
+      const paymentRef = String(body.paymentRef || '').trim()
+      const amount = Number(body.amount)
+      const resultCode = String(body.resultCode || '').trim()
+      const signature = String(body.signature || '').trim()
+
+      const expectedSignature = signPaymentPayload({
+        bookingId,
+        paymentRef,
+        amount,
+        resultCode,
+      })
+
+      if (!signature || signature !== expectedSignature) {
+        sendError(
+          res,
+          400,
+          'INVALID_PAYMENT_SIGNATURE',
+          'Chữ ký xác thực từ cổng thanh toán không hợp lệ',
+        )
+        return
+      }
+
+      const booking = db.bookings.find((b) => String(b.id) === String(bookingId))
+      if (!booking) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy booking')
+        return
+      }
+
+      if (amount !== Number(booking.totalPrice)) {
+        sendError(res, 400, 'VALIDATION_FAILED', 'Số tiền thanh toán không khớp với tổng tiền đơn đặt sân')
+        return
+      }
+
+      // Idempotent theo BR26
+      if (booking.status === 'APPROVED' && paymentRef && booking.paymentRef === paymentRef) {
+        sendJson(res, 200, { received: true, idempotent: true, booking: toBookingDto(booking, db) })
+        return
+      }
+
+      if (resultCode !== '00') {
+        sendJson(res, 200, { received: true, booking: toBookingDto(booking, db) })
+        return
+      }
+
+      if (booking.status === 'EXPIRED' || (booking.status === 'PENDING' && isBookingExpired(booking))) {
+        sendError(res, 409, 'BOOKING_EXPIRED', 'Đơn đặt sân đã quá hạn thanh toán 10 phút')
+        return
+      }
+
+      if (booking.status !== 'PENDING') {
+        sendError(res, 409, 'INVALID_BOOKING_STATE', 'Đơn đặt sân không ở trạng thái chờ thanh toán')
+        return
+      }
+
+      const timestamp = nowIso()
+      booking.status = 'APPROVED'
+      booking.paidAt = timestamp
+      booking.paymentRef = paymentRef || `MOCK${Date.now()}`
+      booking.updatedAt = timestamp
+      writeDb(db)
+      sendJson(res, 200, { received: true, booking: toBookingDto(booking, db) })
       return
     }
 
@@ -909,12 +1262,121 @@ async function handleRequest(req, res) {
         description: String(body.description || '').trim(),
         imageUrl: String(body.imageUrl || '').trim(),
         status: body.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        mapLayout: null,
         createdAt: timestamp,
         updatedAt: timestamp,
       }
       db.facilities.push(facility)
       writeDb(db)
       sendJson(res, 201, toFacilityDto(facility))
+      return
+    }
+
+    params = matchRoute(pathname, '/api/owner/facilities/:id/map')
+    if (method === 'PUT' && params) {
+      const owner = authenticate(req, res, db, ['OWNER'])
+      if (!owner) return
+      const facility = db.facilities.find((f) => String(f.id) === String(params.id))
+      if (!facility) {
+        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy cơ sở')
+        return
+      }
+      if (String(facility.ownerId) !== String(owner.id)) {
+        sendError(res, 403, 'NOT_OWNER', 'Cơ sở không thuộc quyền quản lý của bạn')
+        return
+      }
+
+      const body = await readBody(req)
+      const hasMapLayoutKey = Object.prototype.hasOwnProperty.call(body, 'mapLayout')
+      const rawMapLayout = hasMapLayoutKey ? body.mapLayout : body
+
+      if (rawMapLayout !== null) {
+        if (!rawMapLayout || typeof rawMapLayout !== 'object' || Array.isArray(rawMapLayout)) {
+          sendError(res, 400, 'VALIDATION_FAILED', 'Dữ liệu mapLayout không hợp lệ', [
+            { field: 'mapLayout', message: 'mapLayout phải là object JSON hoặc null' },
+          ])
+          return
+        }
+
+        const errors = []
+        const canvas = rawMapLayout.canvas
+        if (!canvas || typeof canvas !== 'object') {
+          errors.push({ field: 'mapLayout.canvas', message: 'Thiếu cấu hình canvas' })
+        } else {
+          const w = Number(canvas.width)
+          const h = Number(canvas.height)
+          if (!Number.isFinite(w) || w < 400 || w > 3000) {
+            errors.push({
+              field: 'mapLayout.canvas.width',
+              message: 'Chiều rộng canvas phải từ 400 đến 3000',
+            })
+          }
+          if (!Number.isFinite(h) || h < 300 || h > 2000) {
+            errors.push({
+              field: 'mapLayout.canvas.height',
+              message: 'Chiều cao canvas phải từ 300 đến 2000',
+            })
+          }
+        }
+
+        if (!Array.isArray(rawMapLayout.courts)) {
+          errors.push({ field: 'mapLayout.courts', message: 'Danh sách sân trên sơ đồ phải là mảng' })
+        } else {
+          const facilityCourtIds = new Set(
+            db.courts
+              .filter((c) => String(c.facilityId) === String(facility.id))
+              .map((c) => String(c.id)),
+          )
+          const seenCourtIds = new Set()
+          for (const item of rawMapLayout.courts) {
+            const cId = item && item.courtId !== undefined && item.courtId !== null ? String(item.courtId) : ''
+            if (!cId) {
+              errors.push({ field: 'mapLayout.courts', message: 'Mỗi sân trên sơ đồ phải có courtId' })
+              break
+            }
+            if (seenCourtIds.has(cId)) {
+              errors.push({
+                field: 'mapLayout.courts',
+                message: `Sân courtId=${cId} bị gắn trùng trên sơ đồ`,
+              })
+              break
+            }
+            seenCourtIds.add(cId)
+            if (!facilityCourtIds.has(cId)) {
+              errors.push({
+                field: 'mapLayout.courts',
+                message: `Sân courtId=${cId} không thuộc cơ sở này`,
+              })
+              break
+            }
+          }
+        }
+
+        if (rawMapLayout.decorations !== undefined && !Array.isArray(rawMapLayout.decorations)) {
+          errors.push({
+            field: 'mapLayout.decorations',
+            message: 'Danh sách khối tiện ích phải là mảng',
+          })
+        }
+
+        const payloadBytes = Buffer.byteLength(JSON.stringify(rawMapLayout), 'utf8')
+        if (payloadBytes > 100 * 1024) {
+          errors.push({
+            field: 'mapLayout',
+            message: 'Kích thước sơ đồ vượt quá giới hạn 100 KB',
+          })
+        }
+
+        if (errors.length > 0) {
+          sendError(res, 400, 'VALIDATION_FAILED', 'Dữ liệu sơ đồ cụm sân không hợp lệ', errors)
+          return
+        }
+      }
+
+      facility.mapLayout = rawMapLayout
+      facility.updatedAt = nowIso()
+      writeDb(db)
+      sendJson(res, 200, toFacilityDto(facility))
       return
     }
 
@@ -1241,11 +1703,9 @@ async function handleRequest(req, res) {
       if (fromDate) list = list.filter((b) => b.bookingDate >= fromDate)
       if (toDate) list = list.filter((b) => b.bookingDate <= toDate)
 
-      list.sort((a, b) => {
-        if (a.status === 'PENDING' && b.status !== 'PENDING') return -1
-        if (b.status === 'PENDING' && a.status !== 'PENDING') return 1
-        return `${b.bookingDate}T${b.startTime}`.localeCompare(`${a.bookingDate}T${a.startTime}`)
-      })
+      list.sort((a, b) =>
+        `${b.bookingDate}T${b.startTime}`.localeCompare(`${a.bookingDate}T${a.startTime}`),
+      )
 
       sendJson(
         res,
@@ -1256,64 +1716,6 @@ async function handleRequest(req, res) {
           10,
         ),
       )
-      return
-    }
-
-    // 29. PATCH /api/owner/bookings/:id/status
-    params = matchRoute(pathname, '/api/owner/bookings/:id/status')
-    if (method === 'PATCH' && params) {
-      const owner = authenticate(req, res, db, ['OWNER'])
-      if (!owner) return
-      const booking = db.bookings.find((b) => String(b.id) === String(params.id))
-      if (!booking) {
-        sendError(res, 404, 'NOT_FOUND', 'Không tìm thấy booking')
-        return
-      }
-      const court = db.courts.find((c) => String(c.id) === String(booking.courtId))
-      const facility = court
-        ? db.facilities.find((f) => String(f.id) === String(court.facilityId))
-        : null
-      if (!facility || String(facility.ownerId) !== String(owner.id)) {
-        sendError(res, 403, 'NOT_OWNER', 'Booking không thuộc sân của bạn')
-        return
-      }
-
-      const body = await readBody(req)
-      const nextStatus = String(body.status || '').trim()
-      const decisionNote = String(body.decisionNote || '').trim()
-
-      if (!['APPROVED', 'REJECTED', 'CANCELLED'].includes(nextStatus)) {
-        sendError(res, 400, 'VALIDATION_FAILED', 'Trạng thái cập nhật không hợp lệ')
-        return
-      }
-      if ((nextStatus === 'REJECTED' || nextStatus === 'CANCELLED') && !decisionNote) {
-        sendError(res, 400, 'VALIDATION_FAILED', 'Vui lòng nhập lý do từ chối hoặc hủy', [
-          { field: 'decisionNote', message: 'Lý do không được để trống' },
-        ])
-        return
-      }
-
-      const validTransition =
-        isBookingUpcoming(booking) &&
-        ((booking.status === 'PENDING' &&
-          (nextStatus === 'APPROVED' || nextStatus === 'REJECTED')) ||
-          (booking.status === 'APPROVED' && nextStatus === 'CANCELLED'))
-
-      if (!validTransition) {
-        sendError(
-          res,
-          409,
-          'INVALID_BOOKING_STATE',
-          'Không thể chuyển trạng thái booking này (đã qua giờ hoặc trạng thái không hợp lệ)',
-        )
-        return
-      }
-
-      booking.status = nextStatus
-      booking.decisionNote = decisionNote || null
-      booking.updatedAt = nowIso()
-      writeDb(db)
-      sendJson(res, 200, toBookingDto(booking, db, { includeUserContact: true }))
       return
     }
 
@@ -1476,7 +1878,7 @@ async function handleRequest(req, res) {
         const hasUpcomingBooking = db.bookings.some(
           (b) =>
             ownerCourtIds.has(String(b.courtId)) &&
-            (b.status === 'PENDING' || b.status === 'APPROVED') &&
+            (b.status === 'APPROVED' || isPendingActive(b)) &&
             isBookingUpcoming(b),
         )
         if (hasActiveFacility || hasUpcomingBooking) {
@@ -1518,8 +1920,18 @@ async function handleRequest(req, res) {
         return
       }
 
+      const timestamp = nowIso()
       target.status = nextStatus
-      target.updatedAt = nowIso()
+      target.updatedAt = timestamp
+      // BR14: Khóa USER thì các booking PENDING của họ chuyển CANCELLED
+      if (target.role === 'USER' && nextStatus === 'LOCKED') {
+        for (const booking of db.bookings) {
+          if (String(booking.userId) === String(target.id) && booking.status === 'PENDING') {
+            booking.status = 'CANCELLED'
+            booking.updatedAt = timestamp
+          }
+        }
+      }
       writeDb(db)
       sendJson(res, 200, sanitizeUser(target))
       return
