@@ -241,7 +241,11 @@ export function BookingForm({ court, onCourtStatusChanged }) {
       } catch (error) {
         const { status, code } = extractApiError(error)
 
-        if (status === 409) {
+        if (
+          status === 409 ||
+          code === ERROR_CODES.BOOKING_OVERLAP ||
+          code === ERROR_CODES.COURT_NOT_BOOKABLE
+        ) {
           const message = getErrorMessage(error, 'Không thể đặt khung giờ này. Vui lòng thử lại.')
           setSubmitError(message)
           toast.error(message)

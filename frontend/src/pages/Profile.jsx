@@ -69,7 +69,7 @@ export function Profile() {
       }
 
       try {
-        const updated = await authApi.updateMe(payload)
+        const updated = await authApi.updateMe(payload, { userId: profile?.id })
         const nextUser =
           updated && typeof updated === 'object'
             ? { ...profile, ...updated }
@@ -98,10 +98,13 @@ export function Profile() {
       setPasswordError('')
 
       try {
-        await authApi.changePassword({
-          oldPassword: values.oldPassword,
-          newPassword: values.newPassword,
-        })
+        await authApi.changePassword(
+          {
+            oldPassword: values.oldPassword,
+            newPassword: values.newPassword,
+          },
+          { userId: profile?.id },
+        )
         resetForm()
         toast.success('Đổi mật khẩu thành công!')
       } catch (err) {
@@ -390,7 +393,7 @@ export function Profile() {
                           <Form.Control
                             type={showPasswords.newPassword ? 'text' : 'password'}
                             name="newPassword"
-                            placeholder="Tối thiểu 8 ký tự"
+                            placeholder="Tối thiểu 6 ký tự"
                             autoComplete="new-password"
                             value={passwordFormik.values.newPassword}
                             onChange={passwordFormik.handleChange}

@@ -184,7 +184,7 @@ export function CreateUserModal({ show, onHide, onSuccess }) {
                     <Form.Control
                       type={showPassword ? 'text' : 'password'}
                       name="password"
-                      placeholder="Tối thiểu 8 ký tự"
+                      placeholder="Tối thiểu 6 ký tự"
                       value={values.password}
                       onChange={handleChange}
                       onBlur={handleBlur}

@@ -20,8 +20,45 @@ export const ERROR_MESSAGES_VI = {
 }
 
 /**
- * Chuẩn hóa lỗi từ Axios response theo định dạng BE:
- * { status, code, message, errors: [{ field, message }] }
+ * Suy luận mã lỗi chuẩn khi Spring Boot BE chưa trả trường `code` trong ErrorResponse.
+ */
+function inferErrorCode(status, message, rawCode) {
+  if (rawCode) return rawCode
+
+  const normalizedMsg = String(message || '').toLowerCase()
+
+  if (status === 400 || status === 409) {
+    if (normalizedMsg.includes('email đã được sử dụng') || normalizedMsg.includes('email already')) {
+      return ERROR_CODES.EMAIL_EXISTS
+    }
+    if (
+      normalizedMsg.includes('đã có người đặt') ||
+      normalizedMsg.includes('trùng khung giờ') ||
+      normalizedMsg.includes('trùng lịch')
+    ) {
+      return ERROR_CODES.BOOKING_OVERLAP
+    }
+    if (normalizedMsg.includes('bảo trì') || normalizedMsg.includes('ngừng hoạt động')) {
+      return ERROR_CODES.COURT_NOT_BOOKABLE
+    }
+  }
+
+  if (status === 403) {
+    if (normalizedMsg.includes('bị khóa') || normalizedMsg.includes('disabled')) {
+      return ERROR_CODES.ACCOUNT_LOCKED
+    }
+  }
+
+  if (status === 404) {
+    return ERROR_CODES.NOT_FOUND
+  }
+
+  return null
+}
+
+/**
+ * Chuẩn hóa lỗi từ Axios response (hỗ trợ cả chuẩn { code, errors: [] }
+ * và chuẩn Spring Boot { status, error, message, validationErrors: { field: msg } }).
  */
 export function extractApiError(error) {
   const response = error?.response
@@ -35,11 +72,97 @@ export function extractApiError(error) {
   }
 
   const data = response.data || {}
+  const status = data.status || response.status
+  const message = data.message || ''
+
+  let fieldErrors = []
+  if (Array.isArray(data.errors)) {
+    fieldErrors = data.errors
+  } else if (data.validationErrors && typeof data.validationErrors === 'object') {
+    fieldErrors = Object.entries(data.validationErrors).map(([field, msg]) => ({
+      field,
+      message: String(msg),
+    }))
+  }
+
+  const code = inferErrorCode(status, message, data.code || null)
+
   return {
-    status: data.status || response.status,
-    code: data.code || null,
-    message: data.message || '',
-    fieldErrors: Array.isArray(data.errors) ? data.errors : [],
+    status,
+    code,
+    message,
+    fieldErrors,
+  }
+}
+
+/**
+ * Chuẩn hóa phân trang Spring Page<T> (dùng `number`) sang chuẩn FE (`page`).
+ */
+export function normalizePageResponse(data, fallbackSize = 10) {
+  if (!data || typeof data !== 'object') {
+    return {
+      content: [],
+      page: 0,
+      size: fallbackSize,
+      totalElements: 0,
+      totalPages: 0,
+    }
+  }
+
+  if (Array.isArray(data)) {
+    return {
+      content: data,
+      page: 0,
+      size: data.length || fallbackSize,
+      totalElements: data.length,
+      totalPages: data.length > 0 ? 1 : 0,
+    }
+  }
+
+  const content = Array.isArray(data.content) ? data.content : []
+  const size = typeof data.size === 'number' && data.size > 0 ? data.size : fallbackSize
+  const totalElements =
+    typeof data.totalElements === 'number' ? data.totalElements : content.length
+  const totalPages =
+    typeof data.totalPages === 'number'
+      ? data.totalPages
+      : totalElements > 0
+        ? Math.ceil(totalElements / size)
+        : 0
+  const page =
+    typeof data.page === 'number'
+      ? data.page
+      : typeof data.number === 'number'
+        ? data.number
+        : 0
+
+  return {
+    ...data,
+    content,
+    page,
+    size,
+    totalElements,
+    totalPages,
+  }
+}
+
+/**
+ * Phân trang một mảng phía client theo chuẩn PageResponse (0-indexed).
+ */
+export function paginateArray(items = [], page = 0, size = 10) {
+  const safeList = Array.isArray(items) ? items : []
+  const safeSize = Number(size) > 0 ? Number(size) : 10
+  const safePage = Number(page) >= 0 ? Number(page) : 0
+  const totalElements = safeList.length
+  const totalPages = totalElements > 0 ? Math.ceil(totalElements / safeSize) : 0
+  const start = safePage * safeSize
+
+  return {
+    content: safeList.slice(start, start + safeSize),
+    page: safePage,
+    size: safeSize,
+    totalElements,
+    totalPages,
   }
 }
 
@@ -48,10 +171,13 @@ export function extractApiError(error) {
  */
 export function getErrorMessage(error, fallback = 'Đã xảy ra lỗi. Vui lòng thử lại sau.') {
   const { code, message } = extractApiError(error)
+  if (message) {
+    return message
+  }
   if (code && ERROR_MESSAGES_VI[code]) {
     return ERROR_MESSAGES_VI[code]
   }
-  return message || fallback
+  return fallback
 }
 
 /**

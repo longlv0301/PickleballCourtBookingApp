@@ -47,7 +47,7 @@ export const loginSchema = Yup.object({
     .email('Email không đúng định dạng')
     .required('Vui lòng nhập email'),
   password: Yup.string()
-    .min(8, 'Mật khẩu tối thiểu 8 ký tự')
+    .min(6, 'Mật khẩu tối thiểu 6 ký tự')
     .required('Vui lòng nhập mật khẩu'),
 })
 
@@ -63,7 +63,7 @@ export const registerSchema = Yup.object({
     .required('Vui lòng nhập email'),
   phone: optionalPhoneField,
   password: Yup.string()
-    .min(8, 'Mật khẩu tối thiểu 8 ký tự')
+    .min(6, 'Mật khẩu tối thiểu 6 ký tự')
     .required('Vui lòng nhập mật khẩu'),
   confirmPassword: Yup.string()
     .oneOf([Yup.ref('password')], 'Mật khẩu xác nhận không khớp')
@@ -81,7 +81,7 @@ export const profileSchema = Yup.object({
 export const changePasswordSchema = Yup.object({
   oldPassword: Yup.string().required('Vui lòng nhập mật khẩu hiện tại'),
   newPassword: Yup.string()
-    .min(8, 'Mật khẩu mới tối thiểu 8 ký tự')
+    .min(6, 'Mật khẩu mới tối thiểu 6 ký tự')
     .required('Vui lòng nhập mật khẩu mới'),
   confirmNewPassword: Yup.string()
     .oneOf([Yup.ref('newPassword')], 'Mật khẩu xác nhận không khớp')
@@ -165,7 +165,10 @@ export const courtSchema = Yup.object({
     .required('Vui lòng nhập giá theo giờ'),
   imageUrl: optionalImageUrlField,
   status: Yup.string()
-    .oneOf([COURT_STATUS.ACTIVE, COURT_STATUS.MAINTENANCE], 'Trạng thái sân không hợp lệ')
+    .oneOf(
+      [COURT_STATUS.ACTIVE, COURT_STATUS.MAINTENANCE, COURT_STATUS.INACTIVE],
+      'Trạng thái sân không hợp lệ',
+    )
     .required('Vui lòng chọn trạng thái'),
 })
 
@@ -181,7 +184,7 @@ export const adminCreateUserSchema = Yup.object({
     .required('Vui lòng nhập email'),
   phone: optionalPhoneField,
   password: Yup.string()
-    .min(8, 'Mật khẩu tối thiểu 8 ký tự')
+    .min(6, 'Mật khẩu tối thiểu 6 ký tự')
     .required('Vui lòng nhập mật khẩu khởi tạo'),
   role: Yup.string()
     .oneOf([ROLES.USER, ROLES.OWNER], 'Chỉ hỗ trợ tạo tài khoản USER hoặc OWNER')

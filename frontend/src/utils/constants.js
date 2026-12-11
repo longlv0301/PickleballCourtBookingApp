@@ -56,6 +56,7 @@ export const BOOKING_STATUS_CONFIG = {
 export const COURT_STATUS = {
   ACTIVE: 'ACTIVE',
   MAINTENANCE: 'MAINTENANCE',
+  INACTIVE: 'INACTIVE',
 }
 
 export const COURT_STATUS_CONFIG = {
@@ -68,6 +69,11 @@ export const COURT_STATUS_CONFIG = {
     label: 'Đang bảo trì',
     bg: 'warning',
     text: 'dark',
+  },
+  [COURT_STATUS.INACTIVE]: {
+    label: 'Ngừng hoạt động',
+    bg: 'secondary',
+    text: 'white',
   },
 }
 

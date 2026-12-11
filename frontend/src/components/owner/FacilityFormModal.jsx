@@ -21,6 +21,8 @@ function buildInitialValues(facility) {
       district: '',
       city: DEFAULT_CITY,
       phone: '',
+      openTime: '06:00',
+      closeTime: '22:00',
       description: '',
       imageUrl: '',
       status: FACILITY_STATUS.ACTIVE,
@@ -33,6 +35,8 @@ function buildInitialValues(facility) {
     district: facility.district || '',
     city: facility.city || DEFAULT_CITY,
     phone: facility.phone || '',
+    openTime: facility.openTime || '06:00',
+    closeTime: facility.closeTime || '22:00',
     description: facility.description || '',
     imageUrl: facility.imageUrl || '',
     status: facility.status || FACILITY_STATUS.ACTIVE,
@@ -264,6 +268,34 @@ export function FacilityFormModal({
                         <Form.Control.Feedback type="invalid">
                           {errors.address}
                         </Form.Control.Feedback>
+                      </Form.Group>
+                    </Col>
+
+                    <Col xs={12} md={6}>
+                      <Form.Group controlId="facility-openTime">
+                        <Form.Label className="fw-medium">Giờ mở cửa</Form.Label>
+                        <Form.Control
+                          type="time"
+                          name="openTime"
+                          value={values.openTime}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          disabled={isSubmitting}
+                        />
+                      </Form.Group>
+                    </Col>
+
+                    <Col xs={12} md={6}>
+                      <Form.Group controlId="facility-closeTime">
+                        <Form.Label className="fw-medium">Giờ đóng cửa</Form.Label>
+                        <Form.Control
+                          type="time"
+                          name="closeTime"
+                          value={values.closeTime}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          disabled={isSubmitting}
+                        />
                       </Form.Group>
                     </Col>
 

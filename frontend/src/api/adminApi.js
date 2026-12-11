@@ -1,42 +1,6 @@
 import axiosClient from './axiosClient.js'
+import { normalizePageResponse, paginateArray } from '../utils/errorHelper.js'
 
-const ADMIN_USERS_QUERY_KEYS = ['keyword', 'role', 'status', 'page', 'size']
-
-/**
- * Loại bỏ các query param rỗng (undefined, null, chuỗi trống/chỉ khoảng trắng, NaN)
- * trước khi gửi lên BE. Giữ nguyên giá trị 0 (ví dụ page=0).
- */
-function cleanParams(params = {}, allowedKeys = null) {
-  if (!params || typeof params !== 'object') return {}
-
-  const entries = allowedKeys
-    ? allowedKeys.map((key) => [key, params[key]])
-    : Object.entries(params)
-
-  const cleaned = {}
-
-  for (const [key, rawValue] of entries) {
-    if (rawValue === undefined || rawValue === null) continue
-
-    if (typeof rawValue === 'string') {
-      const trimmed = rawValue.trim()
-      if (!trimmed) continue
-      cleaned[key] = trimmed
-      continue
-    }
-
-    if (typeof rawValue === 'number' && Number.isNaN(rawValue)) continue
-
-    cleaned[key] = rawValue
-  }
-
-  return cleaned
-}
-
-/**
- * Chuẩn hóa payload tạo tài khoản (trim fullName/phone/role, chuẩn hóa email lowercase/trim).
- * Không trim mật khẩu để giữ nguyên dữ liệu người dùng nhập.
- */
 function normalizeCreateUserPayload(data = {}) {
   const payload = { ...data }
 
@@ -61,58 +25,115 @@ function normalizeCreateUserPayload(data = {}) {
 
 /**
  * Lấy danh sách tài khoản (tìm kiếm theo tên/email, lọc theo role/status và phân trang).
- * GET /api/admin/users -> 200 (PageResponse)
+ * BE tách các endpoint /users, /users/search, /users/role/{role}, /users/status/{status}:
+ * - Nếu chỉ có 0 hoặc 1 tiêu chí lọc → gọi thẳng endpoint server-side tương ứng.
+ * - Nếu kết hợp nhiều tiêu chí → lấy danh sách tổng hợp và lọc/phân trang phía client.
  */
 export async function getUsers(params = {}, config = {}) {
-  const cleanedParams = cleanParams(params, ADMIN_USERS_QUERY_KEYS)
-  const response = await axiosClient.get('/admin/users', {
+  const page =
+    Number.isInteger(Number(params.page)) && Number(params.page) >= 0 ? Number(params.page) : 0
+  const size = Number(params.size) > 0 ? Number(params.size) : 10
+  const keyword = typeof params.keyword === 'string' ? params.keyword.trim() : ''
+  const role = typeof params.role === 'string' ? params.role.trim() : ''
+  const status = typeof params.status === 'string' ? params.status.trim() : ''
+
+  const activeFiltersCount = [keyword, role, status].filter(Boolean).length
+
+  if (activeFiltersCount === 0) {
+    const response = await axiosClient.get('/users', {
+      ...config,
+      params: { ...config.params, page, size },
+    })
+    return normalizePageResponse(response.data, size)
+  }
+
+  if (activeFiltersCount === 1) {
+    if (keyword) {
+      const response = await axiosClient.get('/users/search', {
+        ...config,
+        params: { ...config.params, keyword, page, size },
+      })
+      return normalizePageResponse(response.data, size)
+    }
+
+    if (role) {
+      const response = await axiosClient.get(`/users/role/${encodeURIComponent(role)}`, {
+        ...config,
+        params: { ...config.params, page, size },
+      })
+      return normalizePageResponse(response.data, size)
+    }
+
+    if (status) {
+      const response = await axiosClient.get(`/users/status/${encodeURIComponent(status)}`, {
+        ...config,
+        params: { ...config.params, page, size },
+      })
+      return normalizePageResponse(response.data, size)
+    }
+  }
+
+  const response = await axiosClient.get('/users', {
     ...config,
-    params: { ...config.params, ...cleanedParams },
+    params: { ...config.params, page: 0, size: 500 },
   })
-  return response.data
+  let list = normalizePageResponse(response.data, 500).content
+
+  if (role) {
+    list = list.filter((u) => u.role === role)
+  }
+  if (status) {
+    list = list.filter((u) => u.status === status)
+  }
+  if (keyword) {
+    const kw = keyword.toLowerCase()
+    list = list.filter(
+      (u) =>
+        String(u.fullName || '')
+          .toLowerCase()
+          .includes(kw) ||
+        String(u.email || '')
+          .toLowerCase()
+          .includes(kw),
+    )
+  }
+
+  return paginateArray(list, page, size)
 }
 
 /**
  * Tạo tài khoản OWNER hoặc USER với mật khẩu khởi tạo.
- * POST /api/admin/users -> 201
+ * BE: POST /api/v1/users -> 201
  */
 export async function createUser(data = {}, config = {}) {
   const payload = normalizeCreateUserPayload(data)
-  const response = await axiosClient.post('/admin/users', payload, config)
+  const response = await axiosClient.post('/users', payload, config)
   return response.data
 }
 
 /**
- * Đổi vai trò tài khoản giữa USER và OWNER (BR20 chặn hạ quyền khi Owner còn dữ liệu hoạt động).
- * PATCH /api/admin/users/{id}/role -> 200
+ * Đổi vai trò tài khoản giữa USER và OWNER.
+ * BE: PATCH /api/v1/users/{id} với { role } -> 200
  */
 export async function updateUserRole(id, role, config = {}) {
   const rawRole = typeof role === 'object' && role !== null ? role.role : role
   const payload = {
     role: typeof rawRole === 'string' ? rawRole.trim() : rawRole,
   }
-  const response = await axiosClient.patch(
-    `/admin/users/${encodeURIComponent(id)}/role`,
-    payload,
-    config,
-  )
+  const response = await axiosClient.patch(`/users/${encodeURIComponent(id)}`, payload, config)
   return response.data
 }
 
 /**
- * Khóa (LOCKED) hoặc mở khóa (ACTIVE) tài khoản (BR14).
- * PATCH /api/admin/users/{id}/status -> 200
+ * Khóa (LOCKED) hoặc mở khóa (ACTIVE) tài khoản.
+ * BE: PATCH /api/v1/users/{id} với { status } -> 200
  */
 export async function updateUserStatus(id, status, config = {}) {
   const rawStatus = typeof status === 'object' && status !== null ? status.status : status
   const payload = {
     status: typeof rawStatus === 'string' ? rawStatus.trim() : rawStatus,
   }
-  const response = await axiosClient.patch(
-    `/admin/users/${encodeURIComponent(id)}/status`,
-    payload,
-    config,
-  )
+  const response = await axiosClient.patch(`/users/${encodeURIComponent(id)}`, payload, config)
   return response.data
 }
 

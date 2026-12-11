@@ -62,9 +62,9 @@
       "passwordHash": "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy",
       "phone": "0937778889",
       "role": "USER",
-      "status": "ACTIVE",
+      "status": "LOCKED",
       "createdAt": "2026-10-08T16:15:00+07:00",
-      "updatedAt": "2026-10-08T16:15:00+07:00"
+      "updatedAt": "2026-12-10T14:01:37.314Z"
     }
   ],
   "court-types": [
@@ -332,9 +332,93 @@
       "description": "Cơ sở tạm ngưng hoạt động để nâng cấp mái che và hệ thống chiếu sáng.",
       "imageUrl": "https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=900&q=80",
       "status": "INACTIVE",
-      "mapLayout": null,
+      "mapLayout": {
+        "version": 1,
+        "canvas": {
+          "width": 960,
+          "height": 600,
+          "gridSize": 20,
+          "backgroundColor": "#f8fafc"
+        },
+        "boundary": {
+          "x": 20,
+          "y": 20,
+          "width": 920,
+          "height": 560,
+          "fillColor": "#ffffff",
+          "strokeColor": "#cbd5e1"
+        },
+        "courts": [
+          {
+            "id": "court-item-8",
+            "courtId": 8,
+            "label": "Sân D1",
+            "x": 320,
+            "y": 100,
+            "width": 320,
+            "height": 120,
+            "rotation": 0,
+            "fillColor": "#1d4ed8",
+            "kitchenColor": "#0284c7"
+          }
+        ],
+        "decorations": [
+          {
+            "id": "dec-parking-mxhmjgp1-wo7",
+            "type": "PARKING",
+            "label": "Bãi giữ xe",
+            "x": 160,
+            "y": 240,
+            "width": 160,
+            "height": 80,
+            "rotation": 0,
+            "fillColor": "#e2e8f0",
+            "strokeColor": "#64748b",
+            "textColor": "#1e293b"
+          },
+          {
+            "id": "dec-reception-mxhmjiyn-2fe",
+            "type": "RECEPTION",
+            "label": "Quầy lễ tân",
+            "x": 660,
+            "y": 100,
+            "width": 140,
+            "height": 60,
+            "rotation": 0,
+            "fillColor": "#fef3c7",
+            "strokeColor": "#d97706",
+            "textColor": "#92400e"
+          },
+          {
+            "id": "dec-walkway-mxhmjkya-qvr",
+            "type": "WALKWAY",
+            "label": "Lối đi",
+            "x": 120,
+            "y": 360,
+            "width": 740,
+            "height": 40,
+            "rotation": 0,
+            "fillColor": "#f1f5f9",
+            "strokeColor": "#94a3b8",
+            "textColor": "#475569"
+          },
+          {
+            "id": "dec-gate-mxhmjop0-953",
+            "type": "GATE",
+            "label": "Cổng vào",
+            "x": 340,
+            "y": 460,
+            "width": 100,
+            "height": 30,
+            "rotation": 0,
+            "fillColor": "#dcfce7",
+            "strokeColor": "#16a34a",
+            "textColor": "#166534"
+          }
+        ]
+      },
       "createdAt": "2026-10-15T14:00:00+07:00",
-      "updatedAt": "2026-11-20T09:00:00+07:00"
+      "updatedAt": "2026-12-10T14:01:06.305Z"
     }
   ],
   "courts": [

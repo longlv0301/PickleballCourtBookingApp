@@ -463,28 +463,23 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ## 7. Đang thực hiện (Current Focus)
 
-- **Đang làm:** Đã hoàn tất toàn bộ **Giai đoạn 5 (`[FE-029]`–`[FE-030]` — Khu vực Quản trị viên `/admin/users`)**.
-- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 6 — Tích hợp BE, Hoàn thiện UX, Responsive & Bàn giao):**
-  1. `[FE-032]` Tích hợp end-to-end với Spring Boot Backend & tắt chế độ Mock _(phụ thuộc BE sẵn sàng — hiện `backend/` đang trống)_
+- **Đang làm:** Đã hoàn tất tích hợp tầng API Frontend sang Spring Boot Backend thật (`/api/v1/*`) theo **Phương án B** (giữ nguyên UI luồng thanh toán sẵn sàng đón API `/bookings/{id}/pay` khi team BE bổ sung).
+- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 6 — Kiểm thử E2E, Hoàn thiện UX, Responsive & Bàn giao):**
+  1. `[FE-032]` Kiểm thử end-to-end trực tiếp với Spring Boot Backend (`localhost:8080/api/v1`) & hoàn tất nối luồng thanh toán khi BE mở endpoint `/pay` & `/payments/webhook`
   2. `[FE-033]` Rà soát 4 trạng thái UX, Validation & xử lý mã lỗi toàn app
   3. `[FE-034]` Kiểm tra Responsive (mobile/tablet/desktop), code-splitting & dọn dẹp Lint/Build
   4. `[FE-035]` Cập nhật `frontend/README.md`
 
-### Ghi chú phiên trước (2026-12-10)
+### Ghi chú phiên hiện tại (2026-12-11)
 
-- **Việc dở dang:**
-  - Không có task code nào đang làm dở giữa chừng. Toàn bộ **Giai đoạn 0–5 (`[FE-001]`–`[FE-030]`)** đã hoàn thành và pass `npm run lint` + `npm run build`; không còn `RoutePlaceholder` nào trong `AppRoutes.jsx`.
-  - **Chưa commit:** Toàn bộ thay đổi của **Giai đoạn 5** (`frontend/src/api/adminApi.js`, `frontend/src/components/admin/CreateUserModal.jsx`, `frontend/src/pages/admin/AdminUsers.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md`) đang ở working tree chưa commit trên nhánh `dev-nam`.
-  - Phiên tiếp theo cần chốt: **commit Giai đoạn 5**, rồi quyết định làm trước `[FE-033]`–`[FE-035]` trên Mock API (rà soát UX/lỗi, code-splitting & responsive, cập nhật `README.md`) hay chờ BE sẵn sàng để làm `[FE-032]` trước.
-- **Quyết định mới:**
-  - Trên `/admin/users` (`[FE-030]`): nút đổi role (`USER` ↔ `OWNER`) bị vô hiệu hóa cho cả chính Admin hiện tại lẫn mọi tài khoản có role `ADMIN` (khớp FR-U5 và `mock/server.js`); nút khóa/mở khóa bị vô hiệu hóa trên dòng của chính Admin hiện tại.
-  - Modal xác nhận khóa/hạ quyền trên `/admin/users` hiển thị lưu ý nghiệp vụ BR14 (hủy `PENDING` khi khóa `USER`; ẩn cơ sở khi khóa `OWNER`) và BR20 (chặn hạ quyền `OWNER` khi còn cơ sở `ACTIVE` hoặc booking sắp tới).
-  - Không có thay đổi phạm vi so với các quyết định đã chốt trước đó (`/admin/stats` `[FE-031]` vẫn bỏ qua).
-- **Lỗi / lưu ý đã biết:**
-  - Không có lỗi lint/build (`npm run lint` 0 lỗi/cảnh báo, `npm run build` pass trong 874ms).
-  - Kích thước bundle JS chính khoảng ~1.311 kB (gzip ~375 kB); cần áp dụng code-splitting / `React.lazy()` ở `[FE-034]`.
-  - Thư mục `backend/` hiện đang trống nên `[FE-032]` chưa thể tích hợp end-to-end với Spring Boot BE thật.
-  - Vẫn còn 4 câu hỏi mở cần đồng bộ với team BE ở mục 10 (đặc biệt là cấu trúc DTO mục 7.2, tham số redirect cổng thanh toán và cột `map_layout`).
+- **Đã hoàn thành:**
+  - Chuyển `VITE_API_URL` sang `http://localhost:8080/api/v1` (`.env`, `.env.example`, `axiosClient.js`).
+  - Cập nhật `axiosClient.js` hỗ trợ `publicEndpoint` (tuyệt đối không gắn `Authorization` cho API public theo mục 1.1 doc BE) và `skipAuthInterceptor` cho `/auth/login`.
+  - Cập nhật `errorHelper.js` hỗ trợ đồng thời `validationErrors` (Map) của Spring Boot, suy luận mã lỗi cơ bản và thêm `normalizePageResponse` (Spring `Page<T>` dùng `number`) + `paginateArray`.
+  - Chuyển đổi toàn bộ 5 module `src/api/*` (`authApi`, `courtApi`, `bookingApi`, `ownerApi`, `adminApi`) khớp `/api/v1/*` của Spring Boot BE, đồng thời bảo toàn `mapLayout` JSON string khi cập nhật cơ sở và tự tổng hợp thống kê cho `/owner/dashboard` từ `GET /bookings/owner`.
+  - Bổ sung `COURT_STATUS.INACTIVE` (`constants.js`, `validationSchemas.js`, `CourtFormModal.jsx`), thêm input `openTime`/`closeTime` trong `FacilityFormModal.jsx`, và truyền `userId` trong `Profile.jsx`.
+- **Còn chờ BE:**
+  - Luồng thanh toán tự động (`POST /api/v1/bookings/{id}/pay`, `/payments/webhook`, `expiresAt`, `paidAt`, `paymentRef`): FE đã giữ nguyên UI và có fallback thông báo thân thiện khi BE trả 404 cho `/pay`.
 
 ---
 
@@ -538,6 +533,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 | 2026-12-10 | `[FE-028c]` | Xây dựng `FacilityMapEditor.jsx` (lazy-load qua `React.lazy`) và trang `OwnerFacilityMap.jsx` (`/owner/facilities/:id/map`): sidebar danh sách sân của cơ sở (gắn theo `courtId`, chống gắn trùng), thư viện 6 khối tiện ích, canvas Konva có bật/tắt Snap-to-Grid + lưới nền, `Konva.Transformer` hỗ trợ resize & xoay 0°/90°, thanh thuộc tính (đổi nhãn, bảng màu sân, kích thước, hướng ngang/dọc, xóa phần tử + phím `Delete`), nút "Tự động xếp lưới", "Xóa trắng" & "Lưu sơ đồ" (`PUT /owner/facilities/{id}/map`), cảnh báo rời trang khi chưa lưu (`beforeunload` + `ConfirmModal`), xử lý 403/404; đăng ký route trong `AppRoutes.jsx` và gắn nút **"Sơ đồ sân"** trên bảng `OwnerFacilities.jsx` | `frontend/src/components/map/FacilityMapEditor.jsx`, `frontend/src/pages/owner/OwnerFacilityMap.jsx`, `frontend/src/pages/owner/OwnerFacilities.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 4.5; pass `npm run lint` (0 cảnh báo) và `npm run build` |
 | 2026-12-10 | `[FE-029]` | Xây dựng `adminApi.js` bao phủ đủ 4 endpoint `/admin/users*` mục 7.1 (`getUsers`, `createUser`, `updateUserRole`, `updateUserStatus`; bỏ qua `/admin/stats` theo phạm vi đã chốt), tự lọc query param rỗng (giữ `0`), chuẩn hóa payload tạo tài khoản (trim `fullName`/`phone`/`role`, lowercase/trim `email`, giữ nguyên `password`) và hỗ trợ `config` (`signal`) cho `useFetch` | `frontend/src/api/adminApi.js`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
 | 2026-12-10 | `[FE-030]` | Xây dựng `CreateUserModal.jsx` (Formik + `adminCreateUserSchema`, tạo tài khoản `OWNER`/`USER`, ẩn/hiện mật khẩu, map lỗi `400 VALIDATION_FAILED` & `409 EMAIL_EXISTS` vào field) và Trang Quản lý tài khoản `AdminUsers.jsx` (`/admin/users`: tìm kiếm debounce tên/email, lọc `role`/`status`, đồng bộ URL query params, bảng responsive có phân trang, đổi role `USER` ↔ `OWNER` & khóa/mở khóa qua `ConfirmModal` kèm lưu ý BR14/BR20, vô hiệu hóa thao tác trên dòng chính Admin & đổi role trên `ADMIN`, xử lý `409 OWNER_HAS_ACTIVE_DATA`, đủ 4 trạng thái UX); gắn route vào `AppRoutes.jsx` và gỡ bỏ `RoutePlaceholder` | `frontend/src/components/admin/CreateUserModal.jsx`, `frontend/src/pages/admin/AdminUsers.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 5; pass `npm run lint` và `npm run build` |
+| 2026-12-11 | `[FE-032]` _(đang tiến hành — Phương án B)_ | Tích hợp tầng API Frontend sang Spring Boot Backend thật (`/api/v1/*`): đổi `VITE_API_URL`, cập nhật `axiosClient.js` (`publicEndpoint`), `errorHelper.js` (`validationErrors` Map + `normalizePageResponse`), `constants.js`/`validationSchemas.js` (`COURT_STATUS.INACTIVE`), chuyển đổi 5 module `src/api/*` khớp endpoint BE (gồm `mapLayout` qua `PUT /facilities/{id}` và thống kê Owner từ `/bookings/owner`), bổ sung `openTime`/`closeTime` vào `FacilityFormModal.jsx`, giữ nguyên UI thanh toán sẵn sàng đón API `/pay` từ BE | `frontend/.env`, `frontend/.env.example`, `frontend/src/api/*`, `frontend/src/utils/errorHelper.js`, `constants.js`, `validationSchemas.js`, `frontend/src/pages/Profile.jsx`, `frontend/src/components/BookingForm.jsx`, `frontend/src/components/owner/FacilityFormModal.jsx`, `CourtFormModal.jsx`, `frontend/frontend_progress.md` | Đang kiểm thử E2E; phần thanh toán chờ BE bổ sung `/bookings/{id}/pay` & webhook |
 
 ---
 
@@ -545,7 +541,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ### 9.1 Vấn đề / Tech debt hiện tại
 
-- **Thư mục `backend/` hiện đang trống:** Chưa có Spring Boot code hay Swagger UI chạy thật → FE đã có custom Mock API server (`npm run mock` chạy `node mock/server.js --port 8080`, và `npm run mock:raw` chạy `json-server`) để phát triển độc lập cho đến khi BE sẵn sàng.
+- **Đồng bộ BE `/api/v1/*` (Phương án B):** Spring Boot BE đã có các CRUD cơ bản nhưng chưa triển khai cổng thanh toán (`POST /bookings/{id}/pay`, `/payments/webhook`, `expiresAt`, tự động `EXPIRED`). FE đã chuyển sang gọi trực tiếp BE `/api/v1/*` cho toàn bộ chức năng còn lại và giữ nguyên UI thanh toán để nối tiếp ngay khi BE bổ sung.
 
 ### 9.2 Quyết định thiết kế
 

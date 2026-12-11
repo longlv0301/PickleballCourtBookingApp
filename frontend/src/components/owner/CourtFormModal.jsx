@@ -351,6 +351,9 @@ export function CourtFormModal({
                           <option value={COURT_STATUS.MAINTENANCE}>
                             {COURT_STATUS_CONFIG[COURT_STATUS.MAINTENANCE].label}
                           </option>
+                          <option value={COURT_STATUS.INACTIVE}>
+                            {COURT_STATUS_CONFIG[COURT_STATUS.INACTIVE].label}
+                          </option>
                         </Form.Select>
                         <Form.Control.Feedback type="invalid">
                           {errors.status}
