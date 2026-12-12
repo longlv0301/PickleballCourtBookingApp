@@ -8,6 +8,14 @@ import {
 } from '../utils/constants.js'
 import { isBookingCompleted } from '../utils/formatDate.js'
 
+const LEGACY_BOOKING_STATUS_FALLBACK = {
+  REJECTED: {
+    label: 'Đã từ chối',
+    bg: 'danger',
+    text: 'white',
+  },
+}
+
 const STATUS_CONFIG_MAP = {
   booking: BOOKING_STATUS_CONFIG,
   court: COURT_STATUS_CONFIG,
@@ -39,11 +47,13 @@ export function StatusBadge({
     }
   }
 
-  const config = configMap[effectiveStatus] || {
-    label: resolvedStatus || 'Không xác định',
-    bg: 'secondary',
-    text: 'white',
-  }
+  const config =
+    configMap[effectiveStatus] ||
+    (type === 'booking' ? LEGACY_BOOKING_STATUS_FALLBACK[effectiveStatus] : null) || {
+      label: resolvedStatus || 'Không xác định',
+      bg: 'secondary',
+      text: 'white',
+    }
 
   const combinedClassName = [config.className, className].filter(Boolean).join(' ')
 

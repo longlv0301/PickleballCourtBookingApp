@@ -63,6 +63,7 @@ export function CreateUserModal({ show, onHide, onSuccess }) {
       show={show}
       onHide={handleClose}
       centered
+      scrollable
       backdrop={submitting ? 'static' : true}
       keyboard={!submitting}
     >

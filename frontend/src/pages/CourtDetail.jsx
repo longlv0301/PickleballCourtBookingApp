@@ -119,8 +119,9 @@ export function CourtDetail() {
   } = court
 
   const isMaintenance = status === COURT_STATUS.MAINTENANCE
+  const isCourtInactive = status === COURT_STATUS.INACTIVE
   const isFacilityInactive = facility?.status === FACILITY_STATUS.INACTIVE
-  const isNotBookable = isMaintenance || isFacilityInactive
+  const isNotBookable = isMaintenance || isCourtInactive || isFacilityInactive
 
   const trimmedImageUrl = typeof imageUrl === 'string' ? imageUrl.trim() : ''
   const showImage = Boolean(trimmedImageUrl) && failedImageUrl !== trimmedImageUrl
@@ -165,12 +166,16 @@ export function CourtDetail() {
             <div className="fw-semibold">
               {isMaintenance
                 ? 'Sân hiện đang trong thời gian bảo trì'
-                : 'Cơ sở hiện đã ngừng hoạt động'}
+                : isCourtInactive
+                  ? 'Sân hiện đã ngừng hoạt động'
+                  : 'Cơ sở hiện đã ngừng hoạt động'}
             </div>
             <div className="small mb-0">
               {isMaintenance
                 ? 'Tạm thời không nhận đơn đặt mới cho sân này. Bạn có thể tham khảo các sân khác đang hoạt động.'
-                : 'Cơ sở này hiện không nhận đặt lịch mới.'}
+                : isCourtInactive
+                  ? 'Sân này hiện không nhận đặt lịch mới. Bạn có thể chọn sân khác trong hệ thống.'
+                  : 'Cơ sở này hiện không nhận đặt lịch mới.'}
             </div>
           </div>
         </Alert>

@@ -145,6 +145,7 @@ export function CourtFormModal({
       onHide={handleClose}
       size="lg"
       centered
+      scrollable
       backdrop={isSubmittingModal ? 'static' : true}
       keyboard={!isSubmittingModal}
       onExited={() => setSubmitError('')}

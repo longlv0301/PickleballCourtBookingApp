@@ -126,8 +126,9 @@ export function BookingForm({ court, onCourtStatusChanged }) {
   const courtId = court?.id
   const pricePerHour = court?.pricePerHour ?? 0
   const isMaintenance = court?.status === COURT_STATUS.MAINTENANCE
+  const isCourtInactive = court?.status === COURT_STATUS.INACTIVE
   const isFacilityInactive = court?.facility?.status === FACILITY_STATUS.INACTIVE
-  const isNotBookable = isMaintenance || isFacilityInactive
+  const isNotBookable = isMaintenance || isCourtInactive || isFacilityInactive
 
   const todayApiDate = getTodayApiDate()
   const minSelectableDate = useMemo(() => parseApiDate(todayApiDate), [todayApiDate])
@@ -236,7 +237,9 @@ export function BookingForm({ court, onCourtStatusChanged }) {
         refetchAvailability()
 
         toast.success(
-          `Đặt sân thành công! Vui lòng thanh toán trong vòng ${PAYMENT_HOLD_MINUTES} phút để hệ thống xác nhận.`,
+          created?.expiresAt
+            ? `Đặt sân thành công! Vui lòng thanh toán trong vòng ${PAYMENT_HOLD_MINUTES} phút để hệ thống xác nhận.`
+            : 'Đặt sân thành công! Đơn của bạn đang ở trạng thái chờ thanh toán/xác nhận.',
         )
       } catch (error) {
         const { status, code } = extractApiError(error)
@@ -520,14 +523,21 @@ export function BookingForm({ court, onCourtStatusChanged }) {
               {formatCurrency(createdBooking.totalPrice)}
             </strong>
           </div>
-          <div className="d-flex justify-content-between align-items-center pt-2 border-top">
-            <span className="text-secondary">Thời gian còn lại:</span>
-            <CountdownTimer
-              expiresAt={createdBooking.expiresAt}
-              onExpire={handleCreatedBookingExpire}
-              expiredText="Đã hết hạn"
-            />
-          </div>
+          {createdBooking.expiresAt ? (
+            <div className="d-flex justify-content-between align-items-center pt-2 border-top">
+              <span className="text-secondary">Thời gian còn lại:</span>
+              <CountdownTimer
+                expiresAt={createdBooking.expiresAt}
+                onExpire={handleCreatedBookingExpire}
+                expiredText="Đã hết hạn"
+              />
+            </div>
+          ) : (
+            <div className="d-flex justify-content-between align-items-center pt-2 border-top">
+              <span className="text-secondary">Trạng thái đơn:</span>
+              <span className="badge bg-warning text-dark">Chờ thanh toán</span>
+            </div>
+          )}
         </div>
 
         {payError && (
@@ -592,7 +602,9 @@ export function BookingForm({ court, onCourtStatusChanged }) {
           <span>
             {isMaintenance
               ? 'Sân đang bảo trì nên tạm khóa chức năng đặt sân.'
-              : 'Cơ sở đang ngừng hoạt động nên tạm khóa chức năng đặt sân.'}
+              : isCourtInactive
+                ? 'Sân đã ngừng hoạt động nên tạm khóa chức năng đặt sân.'
+                : 'Cơ sở đang ngừng hoạt động nên tạm khóa chức năng đặt sân.'}
           </span>
         </Alert>
       )}

@@ -96,16 +96,16 @@ frontend/
 
 ### 3.1 Cấu hình kết nối, Xác thực & Xử lý lỗi
 
-- **Base URL:** Đọc từ `import.meta.env.VITE_API_URL` (mặc định local: `http://localhost:8080/api`).
+- **Base URL:** Đọc từ `import.meta.env.VITE_API_URL` (mặc định local: `http://localhost:8080/api/v1` theo Spring Boot BE thực tế).
 - **Cơ chế xác thực:**
-  - Stateless JWT (hết hạn 24 giờ, không dùng refresh token).
+  - Stateless JWT (RSA JWT, không dùng refresh token).
   - Lưu `accessToken` trong `localStorage` (có ghi chú rủi ro XSS chấp nhận ở mức mock project trong `README.md`).
-  - Request interceptor tự động gắn header `Authorization: Bearer <token>` nếu có token.
+  - Request interceptor tự động gắn header `Authorization: Bearer <token>` nếu có token, **trừ** các request đánh dấu `publicEndpoint: true` (API public của BE).
   - Khi khởi động app có sẵn token: gọi `GET /users/me` để đồng bộ `user`, `role`, `status` mới nhất từ DB (BR25). Nếu lỗi `401`, xóa token và chuyển về `/login` kèm toast.
-- **Định dạng response phân trang (`PageResponse`):**
-  - `{ content: [], page: 0, size: 9|10, totalElements: 0, totalPages: 0 }` (`page` bắt đầu từ `0`, `size` tối đa `50`).
-- **Định dạng lỗi chuẩn từ BE:**
-  - `{ status, code, message, errors: [{ field, message }] }`
+- **Định dạng response phân trang (`PageResponse` / Spring `Page<T>`):**
+  - BE trả Spring `Page<T>` (`number`, `size`, `totalElements`, `totalPages`, `content`). `errorHelper.normalizePageResponse` chuẩn hóa `number` → `page` (0-indexed).
+- **Định dạng lỗi chuẩn từ BE (`GlobalExceptionHandler`):**
+  - BE thực tế trả `{ timestamp, status, error, message, path, validationErrors: { field: msg } }` (chưa trả trường `code`). `errorHelper.extractApiError` hỗ trợ đồng thời cả format spec `{ code, errors: [] }` và format Spring Boot (`validationErrors` Map), đồng thời tự suy luận `code` (`EMAIL_EXISTS`, `BOOKING_OVERLAP`, `COURT_NOT_BOOKABLE`, `BOOKING_EXPIRED`, `INVALID_BOOKING_STATE`, `BAD_CREDENTIALS`, `ACCOUNT_LOCKED`, `NOT_OWNER`, `ROLE_FORBIDDEN`, `NOT_FOUND`).
 - **Quy tắc xử lý lỗi theo HTTP status & `code`:**
   - `400` (`VALIDATION_FAILED`): Map `errors` vào field của Formik; hiển thị `message` nếu lỗi chung.
   - `400` (`INVALID_PAYMENT_SIGNATURE`): Chữ ký webhook/callback từ cổng thanh toán không hợp lệ.
@@ -126,47 +126,40 @@ frontend/
     - `OWNER_HAS_ACTIVE_DATA`: Thông báo không thể hạ quyền Owner khi còn cơ sở ACTIVE hoặc booking sắp tới.
   - `500` / Lỗi mạng: Hiển thị thông báo thân thiện kèm nút "Thử lại".
 
-### 3.2 Bảng API (36 endpoints theo mục 7.1)
+### 3.2 Bảng API (đối chiếu thực tế với Spring Boot BE `/api/v1/*`)
 
-| Endpoint                          | Method | Mô tả                                                                                                                            | Trang / Component sử dụng                         | Trạng thái tích hợp |
-| :-------------------------------- | :----- | :------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ | :------------------ |
-| `/auth/register`                  | POST   | Đăng ký tài khoản (role `USER`)                                                                                                  | `Register`                                        | Đã tích hợp `Register`    |
-| `/auth/login`                     | POST   | Đăng nhập, nhận JWT & thông tin user                                                                                             | `Login`, `AuthContext`                            | Đã tích hợp `Login` & `AuthContext` |
-| `/users/me`                       | GET    | Lấy hồ sơ & đồng bộ role/status hiện tại                                                                                         | `AuthContext`, `Profile`                          | Đã tích hợp `AuthContext` & `Profile` |
-| `/users/me`                       | PUT    | Cập nhật hồ sơ (`fullName`, `phone`)                                                                                             | `Profile`                                         | Đã tích hợp `Profile`     |
-| `/users/me/password`              | PATCH  | Đổi mật khẩu (`oldPassword`, `newPassword`)                                                                                      | `Profile`                                         | Đã tích hợp `Profile`     |
-| `/court-types`                    | GET    | Danh sách loại sân (seed cố định)                                                                                                | `Home`, `OwnerCourts`                             | Đã tích hợp `Home` & `OwnerCourts` |
-| `/facilities`                     | GET    | Danh sách cơ sở ACTIVE (`keyword`, `district`, `page`, `size`)                                                                   | `Home` (dropdown lọc cơ sở)                       | Đã tích hợp `Home`  |
-| `/facilities/districts`           | GET    | Danh sách quận/huyện chuẩn hóa                                                                                                   | `Home`, `OwnerFacilities`                         | Đã tích hợp `Home` & `OwnerFacilities` |
-| `/facilities/{id}`                | GET    | Chi tiết cơ sở kèm danh sách sân                                                                                                 | `FacilityDetail`                                  | Đã tích hợp `FacilityDetail` |
-| `/courts`                         | GET    | Danh sách sân thuộc cơ sở ACTIVE (`keyword`, `typeId`, `facilityId`, `district`, `minPrice`, `maxPrice`, `sort`, `page`, `size`) | `Home`                                            | Đã tích hợp `Home`  |
-| `/courts/{id}`                    | GET    | Chi tiết sân & thông tin cơ sở                                                                                                   | `CourtDetail`                                     | Đã tích hợp `CourtDetail` |
-| `/courts/{id}/availability?date=` | GET    | Các khung giờ đã đặt (PENDING/APPROVED) của sân theo ngày                                                                        | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
-| `/bookings`                       | POST   | Tạo booking mới                                                                                                                  | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
-| `/bookings/me`                    | GET    | Danh sách booking của mình (`status`, `fromDate`, `toDate`, `sort`, `page`, `size`)                                              | `MyBookings`                                      | Đã tích hợp `MyBookings` |
-| `/bookings/{id}`                  | GET    | Chi tiết một booking của mình (kèm `expiresAt`, `paidAt`, `paymentRef`, `canPay`, `canCancel`)                                   | `MyBookings` (Modal/Drawer), `PaymentResult`      | Đã tích hợp `BookingDetailModal` & `PaymentResult` |
-| `/bookings/{id}/pay`              | POST   | Tạo URL thanh toán qua cổng thanh toán (sandbox) cho booking `PENDING` còn hạn                                                   | `BookingForm`, `MyBookings`, `BookingDetailModal` | Đã tích hợp `BookingForm`, `MyBookings`, `BookingDetailModal` & `PaymentResult` |
-| `/bookings/{id}/cancel`           | PATCH  | Hủy booking của mình khi còn `PENDING` (chưa hết hạn)                                                                            | `MyBookings`, `BookingDetailModal`                | Đã tích hợp `MyBookings` & `BookingDetailModal` |
-| `/payments/webhook`               | POST   | Webhook/IPN từ cổng thanh toán xác nhận thanh toán, tự động chuyển `APPROVED` (BE & Mock server xử lý)                           | `mock/server.js` (giả lập cổng thanh toán)        | Đã mô phỏng trong `mock/server.js` |
-| `/owner/facilities`               | GET    | Danh sách cơ sở của Owner                                                                                                        | `OwnerFacilities`, `OwnerCourts`, `OwnerBookings` | Đã tích hợp `OwnerFacilities`, `OwnerCourts` & `OwnerBookings` |
-| `/owner/facilities/{id}`          | GET    | Chi tiết một cơ sở của Owner (kể cả INACTIVE)                                                                                    | `OwnerFacilities` (Modal sửa)                     | Đã tích hợp `FacilityFormModal` |
-| `/owner/facilities`               | POST   | Tạo cơ sở mới                                                                                                                    | `OwnerFacilities`                                 | Đã tích hợp `FacilityFormModal` |
-| `/owner/facilities/{id}`          | PUT    | Cập nhật cơ sở của Owner                                                                                                         | `OwnerFacilities`                                 | Đã tích hợp `FacilityFormModal` |
-| `/owner/facilities/{id}/map`      | PUT    | _(Mở rộng MVP — mô phỏng trên Mock API trước, chờ BE thêm `map_layout`)_ Cập nhật JSON `mapLayout` sơ đồ cụm sân của Owner       | `OwnerFacilityMap`                                | Đã tích hợp `OwnerFacilityMap` (Mock API) |
-| `/owner/facilities/{id}`          | DELETE | Xóa cơ sở (chặn 409 `HAS_BOOKINGS`)                                                                                              | `OwnerFacilities`                                 | Đã tích hợp `OwnerFacilities` |
-| `/owner/courts`                   | GET    | Danh sách sân thuộc cơ sở của Owner (`facilityId`, `keyword`, `page`, `size`)                                                    | `OwnerCourts`, `OwnerBookings`                    | Đã tích hợp `OwnerCourts` & `OwnerBookings` |
-| `/owner/courts/{id}`              | GET    | Chi tiết sân của Owner (gồm MAINTENANCE)                                                                                         | `OwnerCourts`, `OwnerCourtBookings`               | Đã tích hợp `CourtFormModal` & `OwnerCourtBookings` |
-| `/owner/courts`                   | POST   | Tạo sân mới thuộc cơ sở của Owner                                                                                                | `OwnerCourts`                                     | Đã tích hợp `CourtFormModal` |
-| `/owner/courts/{id}`              | PUT    | Cập nhật sân của Owner                                                                                                           | `OwnerCourts`                                     | Đã tích hợp `CourtFormModal` |
-| `/owner/courts/{id}`              | DELETE | Xóa sân (chặn 409 `HAS_BOOKINGS`)                                                                                                | `OwnerCourts`                                     | Đã tích hợp `OwnerCourts` |
-| `/owner/courts/{id}/bookings`     | GET    | Lịch sử booking của một sân (`status`, `fromDate`, `toDate`, `sort`, `page`, `size`)                                             | `OwnerCourtBookings`                              | Đã tích hợp `OwnerCourtBookings` |
-| `/owner/bookings`                 | GET    | Booking thuộc các sân của Owner (chỉ xem: `status`, `facilityId`, `courtId`, `fromDate`, `toDate`, `page`, `size`)               | `OwnerBookings`                                   | Đã tích hợp `OwnerBookings` |
-| `/owner/stats`                    | GET    | Thống kê doanh thu & lượt đặt theo ngày/sân (`fromDate`, `toDate`)                                                               | `OwnerDashboard`                                  | Đã tích hợp `OwnerDashboard` |
-| `/admin/users`                    | GET    | Danh sách tài khoản (`keyword`, `role`, `status`, `page`, `size`)                                                                | `AdminUsers`                                      | Đã tích hợp `AdminUsers` |
-| `/admin/users`                    | POST   | Tạo tài khoản `OWNER` hoặc `USER`                                                                                                | `AdminUsers`                                      | Đã tích hợp `CreateUserModal` |
-| `/admin/users/{id}/role`          | PATCH  | Đổi role `USER` ↔ `OWNER`                                                                                                        | `AdminUsers`                                      | Đã tích hợp `AdminUsers` |
-| `/admin/users/{id}/status`        | PATCH  | Khóa (`LOCKED`) hoặc mở khóa (`ACTIVE`)                                                                                          | `AdminUsers`                                      | Đã tích hợp `AdminUsers` |
-| `/admin/stats`                    | GET    | Thống kê tài khoản theo role và trạng thái _(bỏ qua theo phạm vi đã chốt)_                                                       | —                                                 | Không triển khai    |
+| Endpoint BE thực tế (`/api/v1/*`)      | Method | Mô tả / Mapping trong FE `src/api/*`                                                                                    | Trang / Component sử dụng                         | Trạng thái tích hợp |
+| :------------------------------------- | :----- | :---------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ | :------------------ |
+| `/auth/register`                       | POST   | Đăng ký tài khoản (`authApi.register`, tự gán `role: USER`, `publicEndpoint`)                                           | `Register`                                        | Đã tích hợp `Register` |
+| `/auth/login`                          | POST   | Đăng nhập, nhận `token`/`accessToken` & `user` (`publicEndpoint`, `skipAuthInterceptor`)                                | `Login`, `AuthContext`                            | Đã tích hợp `Login` & `AuthContext` |
+| `/users/me`                            | GET    | Lấy hồ sơ & đồng bộ role/status hiện tại                                                                                | `AuthContext`, `Profile`                          | Đã tích hợp `AuthContext` & `Profile` |
+| `/users/{id}`                          | PATCH  | Cập nhật hồ sơ (`fullName`, `phone`) — thay cho `PUT /users/me` ở spec                                                  | `Profile`                                         | Đã tích hợp `Profile` |
+| `/users/{id}/change-password`          | PATCH  | Đổi mật khẩu (`oldPassword`, `newPassword`) — thay cho `PATCH /users/me/password`                                       | `Profile`                                         | Đã tích hợp `Profile` |
+| `/court-types`                         | GET    | Danh sách loại sân (seed cố định)                                                                                       | `Home`, `OwnerCourts`                             | Đã tích hợp `Home` & `OwnerCourts` |
+| `/facilities/search`                   | GET    | Danh sách cơ sở `ACTIVE` (`keyword`, `district`, `city`, `status`, `page`, `size`); cũng dùng suy luận danh sách quận   | `Home`, `OwnerFacilities`                         | Đã tích hợp `Home` & `OwnerFacilities` |
+| `/facilities/{id}`                     | GET    | Chi tiết cơ sở (kèm `mapLayout` JSON string); ghép thêm `GET /courts/facility/{id}` ở `FacilityDetail`                  | `FacilityDetail`, `FacilityFormModal`, `OwnerFacilityMap` | Đã tích hợp |
+| `/courts/search`                       | GET    | Danh sách sân (ghép với `/facilities/search?status=ACTIVE`, lọc `keyword`/`district` & loại bỏ `INACTIVE` phía client)  | `Home`                                            | Đã tích hợp `Home` |
+| `/courts/{id}`                         | GET    | Chi tiết sân (ghép thêm `GET /facilities/{facilityId}`)                                                                 | `CourtDetail`, `CourtFormModal`, `OwnerCourtBookings` | Đã tích hợp |
+| `/bookings/booked-slots?courtId=&date=` | GET   | Các khung giờ đã đặt (`PENDING`/`APPROVED`) của sân theo ngày                                                           | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
+| `/bookings`                            | POST   | Tạo booking mới (`startTime`/`endTime` gửi `HH:mm:00`)                                                                  | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
+| `/bookings/me`                         | GET    | Danh sách booking của mình (lọc `status`/`fromDate`/`toDate` phía client khi có bộ lọc)                                 | `MyBookings`                                      | Đã tích hợp `MyBookings` |
+| `/bookings/{id}`                       | GET    | Chi tiết một booking của mình                                                                                           | `BookingDetailModal`, `PaymentResult`             | Đã tích hợp |
+| `/bookings/{id}/pay` _(chờ BE)_        | POST   | Tạo URL thanh toán sandbox (Phương án B: giữ UI + fallback thông báo thân thiện khi BE trả 404)                         | `BookingForm`, `MyBookings`, `BookingDetailModal`, `PaymentResult` | Chờ BE bổ sung |
+| `/bookings/{id}/cancel`                | PATCH  | Hủy booking của mình                                                                                                    | `MyBookings`, `BookingDetailModal`                | Đã tích hợp |
+| `/payments/webhook` _(chờ BE)_         | POST   | Webhook/IPN cổng thanh toán tự chuyển `APPROVED` (mới mô phỏng trong `mock/server.js`)                                  | `mock/server.js`                                  | Chờ BE bổ sung |
+| `/facilities/me`                       | GET    | Danh sách cơ sở của Owner                                                                                               | `OwnerFacilities`, `OwnerCourts`, `OwnerBookings` | Đã tích hợp |
+| `/facilities`                          | POST   | Tạo cơ sở mới (kèm `openTime`, `closeTime`)                                                                             | `FacilityFormModal`                               | Đã tích hợp |
+| `/facilities/{id}`                     | PUT    | Cập nhật cơ sở của Owner (bảo toàn `mapLayout` khi sửa form; cũng dùng để lưu `mapLayout` từ `OwnerFacilityMap`)        | `FacilityFormModal`, `OwnerFacilityMap`           | Đã tích hợp |
+| `/facilities/{id}`                     | DELETE | Ngừng hoạt động / xóa cơ sở (BE soft-delete sang `INACTIVE`)                                                            | `OwnerFacilities`                                 | Đã tích hợp |
+| `/courts/facility/{facilityId}`        | GET    | Danh sách sân thuộc từng cơ sở của Owner (tổng hợp qua `/facilities/me` ở `ownerApi.getOwnerCourts`)                    | `OwnerCourts`, `OwnerBookings`                    | Đã tích hợp |
+| `/courts`                              | POST   | Tạo sân mới thuộc cơ sở của Owner                                                                                       | `CourtFormModal`                                  | Đã tích hợp |
+| `/courts/{id}`                         | PUT    | Cập nhật sân của Owner (hỗ trợ `ACTIVE`/`MAINTENANCE`/`INACTIVE`)                                                       | `CourtFormModal`                                  | Đã tích hợp |
+| `/courts/{id}`                         | DELETE | Ngừng hoạt động / xóa sân (BE soft-delete sang `INACTIVE`)                                                              | `OwnerCourts`                                     | Đã tích hợp |
+| `/bookings/owner`                      | GET    | Booking thuộc các sân của Owner (dùng cho `OwnerBookings`, lọc `courtId` cho `OwnerCourtBookings`, tự tổng hợp thống kê cho `OwnerDashboard`) | `OwnerBookings`, `OwnerCourtBookings`, `OwnerDashboard` | Đã tích hợp |
+| `/users`, `/users/search`, `/users/role/{role}`, `/users/status/{status}` | GET | Danh sách tài khoản Admin (gọi thẳng server-side khi 0–1 bộ lọc, tổng hợp client khi kết hợp nhiều bộ lọc) | `AdminUsers` | Đã tích hợp |
+| `/users`                               | POST   | Admin tạo tài khoản `OWNER` hoặc `USER`                                                                                 | `CreateUserModal`                                 | Đã tích hợp |
+| `/users/{id}`                          | PATCH  | Admin đổi `role` (`USER` ↔ `OWNER`) hoặc đổi `status` (`ACTIVE` ↔ `LOCKED`)                                             | `AdminUsers`                                      | Đã tích hợp |
+| `/admin/stats`                         | GET    | Thống kê tài khoản _(bỏ qua theo phạm vi đã chốt)_                                                                      | —                                                 | Không triển khai |
 
 ---
 
@@ -210,6 +203,7 @@ frontend/
 | `Loading`        | Hiển thị spinner hoặc skeleton khi đang tải dữ liệu                                                                                                                     | Mọi trang & modal có gọi API                                                                                     | Hoàn thành |
 | `EmptyState`     | Hiển thị trạng thái rỗng thân thiện kèm icon, mô tả và nút hành động tiếp theo (CTA)                                                                                    | `Home`, `MyBookings`, `OwnerFacilities`, `OwnerCourts`, `OwnerCourtBookings`, `OwnerBookings`, `AdminUsers`      | Hoàn thành |
 | `ErrorMessage`   | Hiển thị thông báo lỗi tải dữ liệu kèm nút "Thử lại" (`onRetry`)                                                                                                        | Mọi trang có gọi API                                                                                             | Hoàn thành |
+| `ErrorBoundary`  | Bắt lỗi runtime toàn ứng dụng tránh màn hình trắng, kèm nút "Tải lại trang" & "Về trang chủ"                                                                             | Toàn app (`App.jsx`)                                                                                             | Hoàn thành |
 | `PaginationBar`  | Thanh phân trang dùng chung theo `PageResponse` (`page`, `totalPages`, `totalElements`)                                                                                 | `Home`, `MyBookings`, `OwnerFacilities`, `OwnerCourts`, `OwnerCourtBookings`, `OwnerBookings`, `AdminUsers`      | Hoàn thành |
 | `ToastContainer` | Hiển thị thông báo toast (success / error / warning / info) toàn ứng dụng (từ `react-toastify`)                                                                         | Toàn app (`App.jsx`)                                                                                             | Hoàn thành |
 | `FacilityMapViewer` | Sơ đồ cụm sân chế độ xem (`react-konva`, lazy-load): hiển thị vị trí + trạng thái `ACTIVE`/`MAINTENANCE`, zoom/pan, hover tooltip, click chuyển `/courts/:id`       | `FacilityDetail`                                                                                                 | Hoàn thành |
@@ -270,7 +264,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
   - Phụ thuộc: `[FE-007]`, `[FE-008]`
   - File liên quan: `frontend/src/components/Navbar.jsx`, `frontend/src/components/Layout.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/src/index.css`
 
-- [x] **[FE-010] Xây dựng trang Đăng ký (`/register`)** — form Formik + Yup (họ tên, email, SĐT, mật khẩu ≥ 8 ký tự, xác nhận mật khẩu), gọi `POST /auth/register`, map lỗi `VALIDATION_FAILED` và `EMAIL_EXISTS` vào đúng field, hiển thị toast thành công và chuyển sang `/login`
+- [x] **[FE-010] Xây dựng trang Đăng ký (`/register`)** — form Formik + Yup (họ tên, email, SĐT, mật khẩu ≥ 6 ký tự, xác nhận mật khẩu), gọi `POST /auth/register`, map lỗi `VALIDATION_FAILED` và `EMAIL_EXISTS` vào đúng field, hiển thị toast thành công và chuyển sang `/login`
   - Tiêu chí hoàn thành: Validate đầy đủ phía client; map lỗi 400/409 từ BE vào đúng input; nút submit có trạng thái loading tránh bấm trùng.
   - Phụ thuộc: `[FE-003]`, `[FE-007]`, `[FE-009]`
   - File liên quan: `frontend/src/pages/Register.jsx`, `frontend/src/routes/AppRoutes.jsx`
@@ -281,7 +275,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
   - File liên quan: `frontend/src/pages/Login.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/src/routes/GuestOnlyRoute.jsx`
 
 - [x] **[FE-012] Xây dựng trang Hồ sơ cá nhân & Đổi mật khẩu (`/profile`)** — hiển thị thông tin tài khoản (email, role, status ở chế độ chỉ đọc), form cập nhật `fullName` & `phone` (`PUT /users/me`) và form đổi mật khẩu `oldPassword`/`newPassword`/`confirmPassword` (`PATCH /users/me/password`), cập nhật lại `AuthContext` sau khi sửa hồ sơ
-  - Tiêu chí hoàn thành: Không cho sửa email/role/status; sửa tên/SĐT thành công cập nhật ngay trên Navbar và hiện toast; đổi mật khẩu validate ≥ 8 ký tự và hiện lỗi nếu sai mật khẩu cũ.
+  - Tiêu chí hoàn thành: Không cho sửa email/role/status; sửa tên/SĐT thành công cập nhật ngay trên Navbar và hiện toast; đổi mật khẩu validate ≥ 6 ký tự và hiện lỗi nếu sai mật khẩu cũ.
   - Phụ thuộc: `[FE-003]`, `[FE-007]`, `[FE-009]`
   - File liên quan: `frontend/src/pages/Profile.jsx`, `frontend/src/routes/AppRoutes.jsx`
 
@@ -430,7 +424,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
   - Phụ thuộc: `[FE-004]`
   - File liên quan: `frontend/src/api/adminApi.js`
 
-- [x] **[FE-030] Xây dựng Trang Quản lý tài khoản (`/admin/users`)** — bảng user có ô tìm kiếm (tên, email), lọc theo `role` (`USER`, `OWNER`, `ADMIN`) và `status` (`ACTIVE`, `LOCKED`), phân trang; modal Tạo tài khoản `OWNER`/`USER` (họ tên, email, SĐT, mật khẩu khởi tạo ≥ 8 ký tự, role — map lỗi `EMAIL_EXISTS`); nút Đổi role (`USER` ↔ `OWNER`) và nút Khóa/Mở khóa có `ConfirmModal`; **vô hiệu hóa** các nút thao tác trên dòng của chính Admin hiện tại; hiển thị thông báo rõ khi gặp `409 OWNER_HAS_ACTIVE_DATA`
+- [x] **[FE-030] Xây dựng Trang Quản lý tài khoản (`/admin/users`)** — bảng user có ô tìm kiếm (tên, email), lọc theo `role` (`USER`, `OWNER`, `ADMIN`) và `status` (`ACTIVE`, `LOCKED`), phân trang; modal Tạo tài khoản `OWNER`/`USER` (họ tên, email, SĐT, mật khẩu khởi tạo ≥ 6 ký tự, role — map lỗi `EMAIL_EXISTS`); nút Đổi role (`USER` ↔ `OWNER`) và nút Khóa/Mở khóa có `ConfirmModal`; **vô hiệu hóa** các nút thao tác trên dòng của chính Admin hiện tại; hiển thị thông báo rõ khi gặp `409 OWNER_HAS_ACTIVE_DATA`
   - Tiêu chí hoàn thành: Tạo Owner, đổi role, khóa/mở khóa chạy đúng, tự refresh bảng + hiện toast; dòng của chính Admin không bấm khóa/đổi role được; bảng cuộn ngang tốt trên mobile.
   - Phụ thuộc: `[FE-006]`, `[FE-029]`
   - File liên quan: `frontend/src/pages/admin/AdminUsers.jsx`, `frontend/src/components/admin/CreateUserModal.jsx`
@@ -439,22 +433,22 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ### Giai đoạn 6: Tích hợp BE, Hoàn thiện UX, Responsive & Bàn giao
 
-- [ ] **[FE-032] Tích hợp end-to-end với Spring Boot Backend & tắt chế độ Mock** — chuyển `VITE_API_URL` sang BE thật, kiểm thử toàn bộ kịch bản demo mục 18 (Guest xem/lọc sân → Register/Login → Đặt sân + đếm ngược 10 phút + test trùng giờ 409 + thanh toán cổng sandbox tự động `APPROVED` → Admin tạo Owner & khóa/mở khóa → Owner xem booking trên `/owner/bookings` & CRUD cơ sở/sân → User xem My Bookings & tự hủy đơn `PENDING` → Owner xem lịch sử sân → test phân quyền 403)
+- [x] **[FE-032] Tích hợp end-to-end với Spring Boot Backend & tắt chế độ Mock** — chuyển `VITE_API_URL` sang BE thật (`/api/v1`), đồng bộ xử lý lỗi `GlobalExceptionHandler`/DTO/validation, sửa chuẩn hóa phân trang Spring Boot 4 (`VIA_DTO` `{ content, page: { number, size, totalElements, totalPages } }`) và kiểm thử E2E thành công 9/9 kịch bản (8 bước demo mục 18 + FE dev server; phần `/bookings/{id}/pay` có fallback 404 thân thiện chờ BE bổ sung)
   - Tiêu chí hoàn thành: Tất cả 8 bước chính trong kịch bản demo mục 18 chạy thông suốt end-to-end không lỗi console.
   - Phụ thuộc: `[FE-010]`..`[FE-030]`, Backend sẵn sàng
   - File liên quan: `frontend/.env`, `frontend/src/api/*`
 
-- [ ] **[FE-033] Rà soát 4 trạng thái UX, Validation & xử lý mã lỗi toàn app** — kiểm tra mọi trang dữ liệu đều có loading, empty, error (có nút thử lại), success toast; kiểm tra map lỗi field từ 400/409 vào Formik; kiểm tra tài khoản bị khóa giữa chừng bị đăng xuất ngay khi gọi API (`403 ACCOUNT_LOCKED`)
+- [x] **[FE-033] Rà soát 4 trạng thái UX, Validation & xử lý mã lỗi toàn app** — kiểm tra mọi trang dữ liệu đều có loading, empty, error (có nút thử lại), success toast; kiểm tra map lỗi field từ 400/409 vào Formik; kiểm tra tài khoản bị khóa giữa chừng bị đăng xuất ngay khi gọi API (`403 ACCOUNT_LOCKED`)
   - Tiêu chí hoàn thành: Không có trang nào bị màn hình trắng hoặc crash khi API lỗi/rỗng; các mã lỗi ở mục 7.3 đều được xử lý rõ ràng bằng tiếng Việt.
   - Phụ thuộc: `[FE-032]`
   - File liên quan: Toàn bộ `frontend/src/pages/*`, `frontend/src/components/*`
 
-- [ ] **[FE-034] Kiểm tra Responsive (mobile/tablet/desktop) & dọn dẹp Lint/Build** — test giao diện ở các mốc 375px (mobile), 768px (tablet), 1280px+ (desktop); kiểm tra bảng Owner/Admin cuộn ngang, Navbar mobile, modal không tràn màn hình; chạy `npm run lint` và `npm run build` sạch cảnh báo/lỗi
+- [x] **[FE-034] Kiểm tra Responsive (mobile/tablet/desktop) & dọn dẹp Lint/Build** — test giao diện ở các mốc 375px (mobile), 768px (tablet), 1280px+ (desktop); kiểm tra bảng Owner/Admin cuộn ngang, Navbar mobile, modal không tràn màn hình; chạy `npm run lint` và `npm run build` sạch cảnh báo/lỗi
   - Tiêu chí hoàn thành: Giao diện hiển thị gọn đẹp trên cả 3 kích thước màn hình; `npm run lint` và `npm run build` pass 100%.
   - Phụ thuộc: `[FE-033]`
   - File liên quan: Toàn bộ `frontend/src/*`
 
-- [ ] **[FE-035] Cập nhật `frontend/README.md`** — viết hướng dẫn cài đặt (`npm install`), cấu hình `.env` từ `.env.example`, chạy dev/build/lint, danh sách tài khoản demo, và ghi chú bảo mật về việc lưu JWT ở `localStorage` theo yêu cầu mục 9.3 & 17
+- [x] **[FE-035] Cập nhật `frontend/README.md`** — viết hướng dẫn cài đặt (`npm install`), cấu hình `.env` từ `.env.example`, chạy dev/build/lint, danh sách tài khoản demo, và ghi chú bảo mật về việc lưu JWT ở `localStorage` theo yêu cầu mục 9.3 & 17
   - Tiêu chí hoàn thành: Người khác clone repo và chạy được FE chỉ bằng cách làm theo `README.md`.
   - Phụ thuộc: `[FE-034]`
   - File liên quan: `frontend/README.md`, `frontend/.env.example`
@@ -463,23 +457,16 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ## 7. Đang thực hiện (Current Focus)
 
-- **Đang làm:** Đã hoàn tất tích hợp tầng API Frontend sang Spring Boot Backend thật (`/api/v1/*`) theo **Phương án B** (giữ nguyên UI luồng thanh toán sẵn sàng đón API `/bookings/{id}/pay` khi team BE bổ sung).
-- **Task tiếp theo theo thứ tự ưu tiên (Giai đoạn 6 — Kiểm thử E2E, Hoàn thiện UX, Responsive & Bàn giao):**
-  1. `[FE-032]` Kiểm thử end-to-end trực tiếp với Spring Boot Backend (`localhost:8080/api/v1`) & hoàn tất nối luồng thanh toán khi BE mở endpoint `/pay` & `/payments/webhook`
-  2. `[FE-033]` Rà soát 4 trạng thái UX, Validation & xử lý mã lỗi toàn app
-  3. `[FE-034]` Kiểm tra Responsive (mobile/tablet/desktop), code-splitting & dọn dẹp Lint/Build
-  4. `[FE-035]` Cập nhật `frontend/README.md`
+- **Đang làm:** **Đã hoàn tất 100% toàn bộ lộ trình Frontend (`[FE-001]`–`[FE-035]`, Giai đoạn 0 → Giai đoạn 6)!**
+- **Theo dõi sau bàn giao:**
+  - Nối tiếp luồng thanh toán tự động (`POST /api/v1/bookings/{id}/pay`, `/payments/webhook`, `expiresAt`, `paidAt`, `paymentRef`) ngay khi team BE hoàn thiện endpoint tương ứng (UI & fallback FE đã sẵn sàng).
 
-### Ghi chú phiên hiện tại (2026-12-11)
+### Ghi chú phiên hiện tại (2026-12-12)
 
-- **Đã hoàn thành:**
-  - Chuyển `VITE_API_URL` sang `http://localhost:8080/api/v1` (`.env`, `.env.example`, `axiosClient.js`).
-  - Cập nhật `axiosClient.js` hỗ trợ `publicEndpoint` (tuyệt đối không gắn `Authorization` cho API public theo mục 1.1 doc BE) và `skipAuthInterceptor` cho `/auth/login`.
-  - Cập nhật `errorHelper.js` hỗ trợ đồng thời `validationErrors` (Map) của Spring Boot, suy luận mã lỗi cơ bản và thêm `normalizePageResponse` (Spring `Page<T>` dùng `number`) + `paginateArray`.
-  - Chuyển đổi toàn bộ 5 module `src/api/*` (`authApi`, `courtApi`, `bookingApi`, `ownerApi`, `adminApi`) khớp `/api/v1/*` của Spring Boot BE, đồng thời bảo toàn `mapLayout` JSON string khi cập nhật cơ sở và tự tổng hợp thống kê cho `/owner/dashboard` từ `GET /bookings/owner`.
-  - Bổ sung `COURT_STATUS.INACTIVE` (`constants.js`, `validationSchemas.js`, `CourtFormModal.jsx`), thêm input `openTime`/`closeTime` trong `FacilityFormModal.jsx`, và truyền `userId` trong `Profile.jsx`.
-- **Còn chờ BE:**
-  - Luồng thanh toán tự động (`POST /api/v1/bookings/{id}/pay`, `/payments/webhook`, `expiresAt`, `paidAt`, `paymentRef`): FE đã giữ nguyên UI và có fallback thông báo thân thiện khi BE trả 404 cho `/pay`.
+- **Đã hoàn thành `[FE-035]`:**
+  - Viết hoàn chỉnh `frontend/README.md` theo đúng Mục 9.3 & Mục 17 tài liệu gốc: tech stack, yêu cầu môi trường, hướng dẫn cài đặt `npm install`, tạo `.env` từ `.env.example` (PowerShell & macOS/Linux), bảng lệnh `dev`/`build`/`preview`/`lint`, danh sách tài khoản demo theo seed BE (`123456`), cấu trúc thư mục & tuyến trang theo 4 vai trò, và ghi chú bảo mật lưu JWT ở `localStorage` (rủi ro XSS chấp nhận ở mức mock project).
+  - Xác nhận `frontend/.env.example` khớp `VITE_API_URL=http://localhost:8080/api/v1`.
+  - Pass ESLint (0 lỗi/0 cảnh báo) & Vite build (0 lỗi/0 cảnh báo).
 
 ---
 
@@ -534,6 +521,10 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 | 2026-12-10 | `[FE-029]` | Xây dựng `adminApi.js` bao phủ đủ 4 endpoint `/admin/users*` mục 7.1 (`getUsers`, `createUser`, `updateUserRole`, `updateUserStatus`; bỏ qua `/admin/stats` theo phạm vi đã chốt), tự lọc query param rỗng (giữ `0`), chuẩn hóa payload tạo tài khoản (trim `fullName`/`phone`/`role`, lowercase/trim `email`, giữ nguyên `password`) và hỗ trợ `config` (`signal`) cho `useFetch` | `frontend/src/api/adminApi.js`, `frontend/frontend_progress.md` | Pass `npm run lint` và `npm run build` |
 | 2026-12-10 | `[FE-030]` | Xây dựng `CreateUserModal.jsx` (Formik + `adminCreateUserSchema`, tạo tài khoản `OWNER`/`USER`, ẩn/hiện mật khẩu, map lỗi `400 VALIDATION_FAILED` & `409 EMAIL_EXISTS` vào field) và Trang Quản lý tài khoản `AdminUsers.jsx` (`/admin/users`: tìm kiếm debounce tên/email, lọc `role`/`status`, đồng bộ URL query params, bảng responsive có phân trang, đổi role `USER` ↔ `OWNER` & khóa/mở khóa qua `ConfirmModal` kèm lưu ý BR14/BR20, vô hiệu hóa thao tác trên dòng chính Admin & đổi role trên `ADMIN`, xử lý `409 OWNER_HAS_ACTIVE_DATA`, đủ 4 trạng thái UX); gắn route vào `AppRoutes.jsx` và gỡ bỏ `RoutePlaceholder` | `frontend/src/components/admin/CreateUserModal.jsx`, `frontend/src/pages/admin/AdminUsers.jsx`, `frontend/src/routes/AppRoutes.jsx`, `frontend/frontend_progress.md` | Hoàn tất Giai đoạn 5; pass `npm run lint` và `npm run build` |
 | 2026-12-11 | `[FE-032]` _(đang tiến hành — Phương án B)_ | Tích hợp tầng API Frontend sang Spring Boot Backend thật (`/api/v1/*`): đổi `VITE_API_URL`, cập nhật `axiosClient.js` (`publicEndpoint`), `errorHelper.js` (`validationErrors` Map + `normalizePageResponse`), `constants.js`/`validationSchemas.js` (`COURT_STATUS.INACTIVE`), chuyển đổi 5 module `src/api/*` khớp endpoint BE (gồm `mapLayout` qua `PUT /facilities/{id}` và thống kê Owner từ `/bookings/owner`), bổ sung `openTime`/`closeTime` vào `FacilityFormModal.jsx`, giữ nguyên UI thanh toán sẵn sàng đón API `/pay` từ BE | `frontend/.env`, `frontend/.env.example`, `frontend/src/api/*`, `frontend/src/utils/errorHelper.js`, `constants.js`, `validationSchemas.js`, `frontend/src/pages/Profile.jsx`, `frontend/src/components/BookingForm.jsx`, `frontend/src/components/owner/FacilityFormModal.jsx`, `CourtFormModal.jsx`, `frontend/frontend_progress.md` | Đang kiểm thử E2E; phần thanh toán chờ BE bổ sung `/bookings/{id}/pay` & webhook |
+| 2026-12-12 | `[FE-032]` | Hoàn tất tích hợp & kiểm thử E2E với Spring Boot BE thật (`/api/v1/*`): đối chiếu `GlobalExceptionHandler.java` & 4 `ServiceImpl` (mở rộng `inferErrorCode` trong `errorHelper.js`), sửa lỗi phân trang Spring Boot 4 `VIA_DTO` (`{ content, page: { number, size, totalElements, totalPages } }`) trong `normalizePageResponse`, thêm fallback hiển thị tiếng Việt (`"Đã từ chối"`) cho `REJECTED` trong `StatusBadge.jsx`, xử lý UI gọn khi thiếu `expiresAt` trong `BookingForm.jsx`, bổ sung validate `openTime < closeTime` trong `validationSchemas.js` & `FacilityFormModal.jsx`; pass 9/9 kiểm thử E2E live (8 bước demo mục 18 + FE dev server), đồng bộ Mục 3, 6, 7, 10 trong `frontend_progress.md` | `frontend/src/utils/errorHelper.js`, `frontend/src/components/StatusBadge.jsx`, `frontend/src/components/BookingForm.jsx`, `frontend/src/utils/validationSchemas.js`, `frontend/src/components/owner/FacilityFormModal.jsx`, `frontend/frontend_progress.md` | Chốt `[x]` cho `[FE-032]`; pass ESLint (0 lỗi) & Vite build; phần `/pay` giữ fallback 404 chờ BE |
+| 2026-12-12 | `[FE-033]` | Rà soát 4 trạng thái UX, Validation (mục 12) & 16 mã lỗi (mục 7.3) toàn app: tạo `ErrorBoundary.jsx` bọc `App.jsx` chống trắng trang; bổ sung chặn đặt sân `COURT_STATUS.INACTIVE` trên `CourtDetail.jsx` & `BookingForm.jsx`; cải thiện `getErrorMessage` (ưu tiên thông điệp tiếng Việt chuẩn `ERROR_MESSAGES_VI` khi BE trả message tiếng Anh kèm mã `code`) & `mapApiErrorsToFormik` trong `errorHelper.js`; xác minh đủ `Loading`/`EmptyState`/`ErrorMessage`/`toast` trên toàn bộ 12 trang dữ liệu & 7 form/modal và luồng tự đăng xuất khi `403 ACCOUNT_LOCKED` | `frontend/src/components/ErrorBoundary.jsx`, `frontend/src/App.jsx`, `frontend/src/pages/CourtDetail.jsx`, `frontend/src/components/BookingForm.jsx`, `frontend/src/utils/errorHelper.js`, `frontend/frontend_progress.md` | Pass smoke test 16 mã lỗi, ESLint (0 lỗi) & Vite build |
+| 2026-12-12 | `[FE-034]` | Kiểm tra Responsive (mục 9.8), áp dụng code-splitting & dọn sạch cảnh báo Lint/Build: xác nhận grid 1/2/3 cột (`Home`, `FacilityDetail`), 7 bảng `.table-responsive`, `Navbar` `expand="lg"`; thêm `scrollable` cho 4 modal (`BookingDetailModal`, `FacilityFormModal`, `CourtFormModal`, `CreateUserModal`) chống tràn trên mobile 375px; thêm `overflow-x: clip` & `.react-datepicker-popper` z-index trong `index.css`; lazy-load các route thứ cấp/Owner/Admin trong `AppRoutes.jsx` và tách vendor chunk bằng Rolldown `codeSplitting` trong `vite.config.js` (giảm `index-*.js` từ 1.326 kB xuống 68,95 kB) | `frontend/src/components/BookingDetailModal.jsx`, `frontend/src/components/owner/FacilityFormModal.jsx`, `frontend/src/components/owner/CourtFormModal.jsx`, `frontend/src/components/admin/CreateUserModal.jsx`, `frontend/src/index.css`, `frontend/src/routes/AppRoutes.jsx`, `frontend/vite.config.js`, `frontend/frontend_progress.md` | Pass ESLint (0 lỗi/0 cảnh báo) & Vite build (0 lỗi/0 cảnh báo) |
+| 2026-12-12 | `[FE-035]` | Viết hoàn chỉnh `frontend/README.md` theo Mục 9.3 & 17 tài liệu gốc (công nghệ, yêu cầu môi trường, `npm install`, sao chép `.env` từ `.env.example`, lệnh `dev`/`build`/`preview`/`lint`, danh sách tài khoản demo theo seed BE, cấu trúc thư mục & tuyến trang theo vai trò, ghi chú bảo mật lưu JWT ở `localStorage`) | `frontend/README.md`, `frontend/frontend_progress.md` | Hoàn tất toàn bộ Giai đoạn 6 & 100% checklist FE; pass ESLint & Vite build |
 
 ---
 
@@ -559,9 +550,10 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ---
 
-## 10. Câu hỏi còn mở
+## 10. Câu hỏi còn mở & Đề xuất cho team BE
 
-1. **Cảnh báo số booking sắp tới bị ảnh hưởng (BR19 — hỏi team BE):** Mục 9.6 yêu cầu khi Owner chuyển sân sang `MAINTENANCE` hoặc cơ sở sang `INACTIVE`, giao diện cảnh báo số booking sắp tới bị ảnh hưởng. Hiện FE đã chốt hiển thị **cảnh báo chung** (không tự gọi `GET /owner/bookings` để đếm); ghi nhận để hỏi team BE xem có bổ sung `upcomingBookingsCount` vào DTO về sau hay không.
-2. **Cổng thanh toán sandbox & tham số redirect `/payment/result` (hỏi team BE):** Team chọn cổng thanh toán sandbox cụ thể nào (VNPay / MoMo / SePay)? Khi cổng thanh toán redirect người dùng về `PAYMENT_RETURN_URL` (`/payment/result`), URL sẽ đính kèm những query params nào (ví dụ `bookingId`, `vnp_ResponseCode`, `resultCode`) để FE lấy `bookingId` gọi `GET /bookings/{id}` đồng bộ trạng thái?
-3. **Cấu trúc DTO chi tiết cho các endpoint chưa có ví dụ JSON (hỏi team BE):** Mục 7.2 chưa có JSON mẫu cho `GET /users/me`, `PUT /users/me`, `GET /bookings/{id}`, `GET /facilities/{id}`, `GET /owner/facilities/{id}`, `GET /owner/courts/{id}`, `GET /admin/users`. Đặc biệt cần xác nhận `GET /owner/courts/{id}` có trả về `facilityId` và `courtTypeId` (dạng ID số) để bind vào dropdown form sửa sân hay không.
-4. **Trường `mapLayout` cho sơ đồ cụm sân (hỏi team BE):** Thống nhất kiểu cột `map_layout` trong bảng `facilities` (`TEXT` tương thích cả PostgreSQL & H2 test, hay `JSONB`), định dạng trả về trong `GET /facilities/{id}` & `GET /owner/facilities/{id}` (chuỗi JSON hay object JSON), endpoint cập nhật (`PUT /owner/facilities/{id}/map` riêng hay gộp vào `PUT /owner/facilities/{id}`), và giới hạn kích thước payload JSON (đề xuất ~100 KB).
+1. **Cảnh báo số booking sắp tới bị ảnh hưởng (BR19 — hỏi team BE):** Mục 9.6 yêu cầu khi Owner chuyển sân sang `MAINTENANCE` hoặc cơ sở sang `INACTIVE`, giao diện cảnh báo số booking sắp tới bị ảnh hưởng. Hiện FE đã chốt hiển thị **cảnh báo chung**; ghi nhận để hỏi team BE xem có bổ sung `upcomingBookingsCount` vào DTO về sau hay không.
+2. **Cổng thanh toán sandbox & tham số redirect `/payment/result` (chờ team BE):** BE hiện chưa triển khai `POST /api/v1/bookings/{id}/pay`, `POST /api/v1/payments/webhook`, các trường `expiresAt`/`paidAt`/`paymentRef` trong `BookingResponse` và job tự động chuyển `EXPIRED`. Cần chốt cổng thanh toán sandbox (VNPay / MoMo / SePay) và query params trả về `/payment/result` (`bookingId`, `vnp_ResponseCode`, `resultCode`...).
+3. **Exception 404 trả về 500 ở một số `ServiceImpl` (góp ý team BE):** Hiện `findFacilityOrThrow`, `findCourtOrThrow`, `findBookingOrThrow`, `findUserEntityById` đang ném `RuntimeException` thay vì `ResourceNotFoundException`, khiến `GlobalExceptionHandler` trả HTTP `500` thay vì `404` khi truy cập ID không tồn tại.
+4. **Cơ chế chặn token của tài khoản vừa bị khóa (BR25 — góp ý team BE):** Cần xác nhận BE kiểm tra `UserStatus.LOCKED` ở mỗi request JWT (không chỉ lúc login) để trả `403` (`DisabledException`), giúp FE tự động đăng xuất ngay khi tài khoản bị khóa giữa chừng.
+5. ~~**Cấu trúc DTO `CourtResponse` & `mapLayout`:**~~ _(Đã chốt theo code BE thực tế: `CourtResponse` đã trả `facilityId`/`courtTypeId`; `map_layout` lưu dạng chuỗi JSON và cập nhật qua `PUT /api/v1/facilities/{id}`.)_

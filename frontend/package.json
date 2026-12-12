@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview",
-    "mock": "node mock/server.js --port 8080",
-    "mock:raw": "json-server mock/db.json --port 8080"
+    "preview": "vite preview"
   },
   "dependencies": {
     "axios": "^1.21.1",
