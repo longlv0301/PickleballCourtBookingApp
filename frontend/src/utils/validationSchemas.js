@@ -143,6 +143,15 @@ export const facilitySchema = Yup.object({
     .required('Vui lòng chọn quận/huyện'),
   city: Yup.string().trim().nullable().max(100, 'Tỉnh/thành phố tối đa 100 ký tự'),
   phone: optionalPhoneField,
+  openTime: Yup.string().trim().required('Vui lòng chọn giờ mở cửa'),
+  closeTime: Yup.string()
+    .trim()
+    .required('Vui lòng chọn giờ đóng cửa')
+    .test('after-open-time', 'Giờ đóng cửa phải sau giờ mở cửa', function (value) {
+      const openTime = this.parent.openTime
+      if (!openTime || !value) return true
+      return value > openTime
+    }),
   description: Yup.string().trim().nullable(),
   imageUrl: optionalImageUrlField,
   status: Yup.string()

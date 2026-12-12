@@ -129,6 +129,7 @@ export function FacilityFormModal({
       onHide={handleClose}
       size="lg"
       centered
+      scrollable
       backdrop={isSubmittingModal ? 'static' : true}
       keyboard={!isSubmittingModal}
       onExited={() => setSubmitError('')}
@@ -280,8 +281,12 @@ export function FacilityFormModal({
                           value={values.openTime}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          isInvalid={Boolean(touched.openTime && errors.openTime)}
                           disabled={isSubmitting}
                         />
+                        <Form.Control.Feedback type="invalid">
+                          {errors.openTime}
+                        </Form.Control.Feedback>
                       </Form.Group>
                     </Col>
 
@@ -294,8 +299,12 @@ export function FacilityFormModal({
                           value={values.closeTime}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          isInvalid={Boolean(touched.closeTime && errors.closeTime)}
                           disabled={isSubmitting}
                         />
+                        <Form.Control.Feedback type="invalid">
+                          {errors.closeTime}
+                        </Form.Control.Feedback>
                       </Form.Group>
                     </Col>
 

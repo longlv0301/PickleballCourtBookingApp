@@ -70,7 +70,7 @@ Trong database chỉ có 3 role: USER, OWNER, ADMIN. Guest là người chưa đ
 * FR-A4: Mật khẩu được lưu dưới dạng hash BCrypt, không bao giờ lưu plain text.  
 * FR-A5: Người dùng đã đăng nhập xem và cập nhật hồ sơ của mình; chỉ được sửa họ tên và số điện thoại. Email, role, status không sửa qua chức năng này.  
 * FR-A6: Sau khi đăng nhập, frontend chuyển hướng theo role: USER về trang chủ, OWNER về trang quản lý booking, ADMIN về trang quản lý tài khoản. Ngoại lệ: khi Guest bị chuyển sang trang đăng nhập từ một trang cụ thể (ví dụ bấm Đặt sân ở trang chi tiết sân), sau khi đăng nhập quay lại đúng trang đó.  
-* FR-A7: Người dùng đổi mật khẩu bằng mật khẩu cũ và mật khẩu mới (tối thiểu 8 ký tự). Chức năng quên mật khẩu nằm ngoài phạm vi.
+* FR-A7: Người dùng đổi mật khẩu bằng mật khẩu cũ và mật khẩu mới (tối thiểu 6 ký tự). Chức năng quên mật khẩu nằm ngoài phạm vi.
 
 ### **3.2 Cơ sở và sân (Court)**
 
@@ -754,8 +754,8 @@ Một job định kỳ trong package scheduler (ví dụ 30 giây đến 1 phút
 | Trường | Frontend (Yup) | Backend (Bean Validation) |
 | :---- | :---- | :---- |
 | email | bắt buộc, đúng định dạng | @NotBlank, @Email, cắt khoảng trắng và chuẩn hóa chữ thường, kiểm tra duy nhất |
-| password | bắt buộc, tối thiểu 8 ký tự | @NotBlank, @Size(min \= 8\) |
-| oldPassword / newPassword (đổi mật khẩu) | bắt buộc, newPassword tối thiểu 8 ký tự | @NotBlank, @Size(min \= 8\) cho newPassword, kiểm tra oldPassword đúng |
+| password | bắt buộc, tối thiểu 6 ký tự | @NotBlank, @Size(min \= 6\) |
+| oldPassword / newPassword (đổi mật khẩu) | bắt buộc, newPassword tối thiểu 6 ký tự | @NotBlank, @Size(min \= 6\) cho newPassword, kiểm tra oldPassword đúng |
 | fullName | bắt buộc, tối đa 100 | @NotBlank, @Size(max \= 100\) |
 | phone | tùy chọn, chỉ chữ số, 9–11 ký tự | @Pattern |
 | role (Admin tạo/đổi) | chỉ USER hoặc OWNER | enum hợp lệ, không phải ADMIN, không áp dụng cho chính mình |

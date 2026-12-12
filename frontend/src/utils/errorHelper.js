@@ -38,14 +38,56 @@ function inferErrorCode(status, message, rawCode) {
     ) {
       return ERROR_CODES.BOOKING_OVERLAP
     }
-    if (normalizedMsg.includes('bảo trì') || normalizedMsg.includes('ngừng hoạt động')) {
+    if (
+      normalizedMsg.includes('bảo trì') ||
+      normalizedMsg.includes('ngừng hoạt động') ||
+      normalizedMsg.includes('ngưng hoạt động')
+    ) {
       return ERROR_CODES.COURT_NOT_BOOKABLE
+    }
+    if (normalizedMsg.includes('quá hạn') || normalizedMsg.includes('hết hạn thanh toán')) {
+      return ERROR_CODES.BOOKING_EXPIRED
+    }
+    if (
+      normalizedMsg.includes('chỉ có thể hủy đơn') ||
+      normalizedMsg.includes('không thể cập nhật trạng thái')
+    ) {
+      return ERROR_CODES.INVALID_BOOKING_STATE
+    }
+  }
+
+  if (status === 401) {
+    if (
+      normalizedMsg.includes('email hoặc mật khẩu không chính xác') ||
+      normalizedMsg.includes('bad credentials')
+    ) {
+      return ERROR_CODES.BAD_CREDENTIALS
     }
   }
 
   if (status === 403) {
-    if (normalizedMsg.includes('bị khóa') || normalizedMsg.includes('disabled')) {
+    if (
+      normalizedMsg.includes('bị khóa') ||
+      normalizedMsg.includes('chưa được kích hoạt') ||
+      normalizedMsg.includes('disabled')
+    ) {
       return ERROR_CODES.ACCOUNT_LOCKED
+    }
+    if (
+      normalizedMsg.includes('không có quyền chỉnh sửa') ||
+      normalizedMsg.includes('không có quyền quản lý sân') ||
+      normalizedMsg.includes('không có quyền xem đơn đặt sân') ||
+      normalizedMsg.includes('của chính mình') ||
+      normalizedMsg.includes('chỉ chủ cơ sở')
+    ) {
+      return ERROR_CODES.NOT_OWNER
+    }
+    if (
+      normalizedMsg.includes('không có quyền truy cập') ||
+      normalizedMsg.includes('chỉ tài khoản') ||
+      normalizedMsg.includes('không có quyền tạo tài khoản')
+    ) {
+      return ERROR_CODES.ROLE_FORBIDDEN
     }
   }
 
@@ -96,7 +138,8 @@ export function extractApiError(error) {
 }
 
 /**
- * Chuẩn hóa phân trang Spring Page<T> (dùng `number`) sang chuẩn FE (`page`).
+ * Chuẩn hóa phân trang Spring Page<T> (hỗ trợ cả Spring Boot 3 flat `{ number, size, totalElements, totalPages }`
+ * và Spring Boot 4 VIA_DTO `{ content, page: { number, size, totalElements, totalPages } }`) sang chuẩn FE (`page`).
  */
 export function normalizePageResponse(data, fallbackSize = 10) {
   if (!data || typeof data !== 'object') {
@@ -120,26 +163,36 @@ export function normalizePageResponse(data, fallbackSize = 10) {
   }
 
   const content = Array.isArray(data.content) ? data.content : []
-  const size = typeof data.size === 'number' && data.size > 0 ? data.size : fallbackSize
+  const pageMeta = data.page && typeof data.page === 'object' ? data.page : null
+
+  const rawSize = pageMeta?.size ?? data.size
+  const size = typeof rawSize === 'number' && rawSize > 0 ? rawSize : fallbackSize
+
+  const rawTotalElements = pageMeta?.totalElements ?? data.totalElements
   const totalElements =
-    typeof data.totalElements === 'number' ? data.totalElements : content.length
+    typeof rawTotalElements === 'number' ? rawTotalElements : content.length
+
+  const rawTotalPages = pageMeta?.totalPages ?? data.totalPages
   const totalPages =
-    typeof data.totalPages === 'number'
-      ? data.totalPages
+    typeof rawTotalPages === 'number'
+      ? rawTotalPages
       : totalElements > 0
         ? Math.ceil(totalElements / size)
         : 0
-  const page =
+
+  const rawPage =
     typeof data.page === 'number'
       ? data.page
-      : typeof data.number === 'number'
-        ? data.number
-        : 0
+      : typeof pageMeta?.number === 'number'
+        ? pageMeta.number
+        : typeof data.number === 'number'
+          ? data.number
+          : 0
 
   return {
     ...data,
     content,
-    page,
+    page: rawPage,
     size,
     totalElements,
     totalPages,
@@ -167,15 +220,23 @@ export function paginateArray(items = [], page = 0, size = 10) {
 }
 
 /**
- * Lấy thông báo lỗi tiếng Việt thân thiện cho người dùng
+ * Lấy thông báo lỗi tiếng Việt thân thiện cho người dùng.
+ * Ưu tiên message chi tiết bằng tiếng Việt từ BE; nếu BE trả message tiếng Anh kèm mã `code`
+ * đã định nghĩa ở mục 7.3 thì dùng bản dịch chuẩn tiếng Việt trong `ERROR_MESSAGES_VI`.
  */
 export function getErrorMessage(error, fallback = 'Đã xảy ra lỗi. Vui lòng thử lại sau.') {
   const { code, message } = extractApiError(error)
-  if (message) {
-    return message
+  const trimmedMessage = typeof message === 'string' ? message.trim() : ''
+  const hasVietnameseChars = /[^\x20-\x7E]/.test(trimmedMessage)
+
+  if (trimmedMessage && hasVietnameseChars) {
+    return trimmedMessage
   }
   if (code && ERROR_MESSAGES_VI[code]) {
     return ERROR_MESSAGES_VI[code]
+  }
+  if (trimmedMessage) {
+    return trimmedMessage
   }
   return fallback
 }
@@ -189,12 +250,16 @@ export function mapApiErrorsToFormik(error, setFieldError) {
   const { code, fieldErrors } = extractApiError(error)
 
   if (fieldErrors.length > 0) {
+    let mappedCount = 0
     fieldErrors.forEach(({ field, message }) => {
       if (field && message) {
         setFieldError(field, message)
+        mappedCount += 1
       }
     })
-    return true
+    if (mappedCount > 0) {
+      return true
+    }
   }
 
   if (code === ERROR_CODES.EMAIL_EXISTS) {

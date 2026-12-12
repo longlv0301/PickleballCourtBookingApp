@@ -77,7 +77,7 @@ export function BookingDetailModal({
   const isPayingThis = Boolean(booking && payingBookingId === booking.id)
 
   return (
-    <Modal show={show} onHide={handleClose} centered size="lg">
+    <Modal show={show} onHide={handleClose} centered scrollable size="lg">
       <Modal.Header closeButton>
         <Modal.Title as="h5" className="d-flex align-items-center gap-2 flex-wrap">
           <span>Chi tiết đơn đặt sân</span>
