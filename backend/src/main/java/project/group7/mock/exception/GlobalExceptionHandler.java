@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import project.group7.mock.dto.response.ErrorResponse;
 import project.group7.mock.exception.custom.ResourceNotFoundException;
+import project.group7.mock.exception.custom.BusinessException;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -28,6 +29,14 @@ import java.util.Set;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponse> handleBusiness(BusinessException ex, HttpServletRequest request) {
+        return ResponseEntity.status(ex.getStatus()).body(ErrorResponse.builder()
+                .timestamp(Instant.now()).status(ex.getStatus().value())
+                .error(ex.getStatus().getReasonPhrase()).code(ex.getCode())
+                .message(ex.getMessage()).path(request.getRequestURI()).build());
+    }
 
     // Tập hợp các message tiếng Anh mặc định của Spring Security cần dịch sang tiếng Việt
     private static final Set<String> DEFAULT_SPRING_MESSAGES = Set.of(

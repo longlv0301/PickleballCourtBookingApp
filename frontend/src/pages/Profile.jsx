@@ -17,6 +17,7 @@ import { toast } from 'react-toastify'
 import authApi from '../api/authApi.js'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import Loading from '../components/Loading.jsx'
+import LoyaltyPanel from '../components/LoyaltyPanel.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { useFetch } from '../hooks/useFetch.js'
@@ -146,6 +147,7 @@ export function Profile() {
         />
       )}
 
+      <LoyaltyPanel />
       <Row className="g-4">
         {/* Thông tin tài khoản (chỉ đọc) */}
         <Col lg={4}>

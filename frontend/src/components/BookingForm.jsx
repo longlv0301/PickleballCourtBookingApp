@@ -22,6 +22,8 @@ import courtApi from '../api/courtApi.js'
 import CountdownTimer from './CountdownTimer.jsx'
 import ErrorMessage from './ErrorMessage.jsx'
 import Loading from './Loading.jsx'
+import BookingPriceBreakdown from './BookingPriceBreakdown.jsx'
+import { getLoyaltyAccount, getDiscountQuote } from '../api/discountApi.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { useFetch } from '../hooks/useFetch.js'
 import {
@@ -115,7 +117,7 @@ function buildHourlySlots(bookingDate, availabilitySlots = [], now = new Date())
 export function BookingForm({ court, onCourtStatusChanged }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
   const [submitError, setSubmitError] = useState('')
   const [nowTimestamp, setNowTimestamp] = useState(() => Date.now())
   const [createdBooking, setCreatedBooking] = useState(null)
@@ -180,6 +182,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
       startTime: restoredDraft?.startTime || '',
       endTime: restoredDraft?.endTime || '',
       note: restoredDraft?.note || '',
+      voucherCode: '',
     },
     validationSchema: bookingSchema,
     onSubmit: async (values, { setFieldError, setFieldValue, setFieldTouched }) => {
@@ -224,6 +227,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
           startTime: values.startTime,
           endTime: values.endTime,
           note: values.note,
+          voucherCode: values.voucherCode || null,
         })
 
         setCreatedBooking(created)
@@ -232,9 +236,11 @@ export function BookingForm({ court, onCourtStatusChanged }) {
         setFieldValue('startTime', '')
         setFieldValue('endTime', '')
         setFieldValue('note', '')
+        setFieldValue('voucherCode', '')
         setFieldTouched('startTime', false)
         setFieldTouched('endTime', false)
         refetchAvailability()
+        refetchLoyalty()
 
         toast.success(
           created?.expiresAt
@@ -303,7 +309,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
   const selectedStartHour = parseHour(formik.values.startTime)
   const selectedEndHour = parseHour(formik.values.endTime)
 
-  // Tính các mốc giờ kết thúc hợp lệ (1–3 giờ liên tiếp và không vướng slot đã đặt)
+  // Thời lượng dài vẫn phải nằm trong giờ hoạt động và không đi qua slot đã đặt.
   const endTimeOptions = useMemo(() => {
     if (selectedStartHour === null) return []
 
@@ -336,7 +342,25 @@ export function BookingForm({ court, onCourtStatusChanged }) {
       ? selectedEndHour - selectedStartHour
       : 0
 
-  const estimatedTotal = selectedDuration > 0 && pricePerHour > 0 ? selectedDuration * pricePerHour : 0
+  const estimatedOriginal = selectedDuration > 0 && pricePerHour > 0 ? selectedDuration * pricePerHour : 0
+  const estimatedBulk = selectedDuration > 5 ? Math.min(50000, Math.round(estimatedOriginal * 0.1)) : 0
+  const quoteKey = JSON.stringify([courtId, selectedBookingDate, formik.values.startTime, formik.values.endTime, formik.values.voucherCode])
+  const { data: loyaltyData, loading: loyaltyLoading, error: loyaltyError, refetch: refetchLoyalty } = useFetch(
+    async ({ signal }) => ({ ...await getLoyaltyAccount({ signal }), accountUserId: user?.id }),
+    [user?.id], { enabled: isAuthenticated },
+  )
+  const availableVouchers = loyaltyData?.accountUserId === user?.id
+    ? (loyaltyData?.vouchers || []).filter(voucher => voucher.status === 'AVAILABLE') : []
+  const { data: quoteData, loading: quoteLoading, error: quoteError } = useFetch(
+    async ({ signal }) => ({ ...await getDiscountQuote({ courtId, bookingDate: selectedBookingDate,
+      startTime: formik.values.startTime, endTime: formik.values.endTime,
+      voucherCode: formik.values.voucherCode || null }, { signal }), selectionKey: quoteKey }),
+    [quoteKey, isAuthenticated], { enabled: isAuthenticated && selectedDuration > 0 && !createdBooking && !isNotBookable },
+  )
+  const currentQuote = quoteData?.selectionKey === quoteKey ? quoteData : null
+  const displayedQuote = currentQuote || { originalPrice: estimatedOriginal, bulkDiscount: estimatedBulk,
+    voucherDiscount: 0, totalPrice: estimatedOriginal - estimatedBulk }
+  const estimatedTotal = displayedQuote.totalPrice
 
   const handleDateChange = (date) => {
     if (!date) return
@@ -384,7 +408,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
 
     setSubmitError('')
 
-    // Nếu đã chọn startTime và click vào ô kế tiếp hợp lệ trong giới hạn tối đa 3h thì mở rộng giờ kết thúc
+    // Mở rộng giờ kết thúc khi ô kế tiếp còn trống và nằm trong thời lượng cho phép.
     if (
       selectedStartHour !== null &&
       slot.hour >= selectedStartHour &&
@@ -540,6 +564,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
           )}
         </div>
 
+        <BookingPriceBreakdown booking={createdBooking} showTotal={false} />
         {payError && (
           <Alert variant="danger" className="small py-2 px-3 mb-0">
             {payError}
@@ -563,7 +588,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
               ) : (
                 <>
                   <CreditCard size={16} />
-                  <span>Thanh toán ngay</span>
+                  <span>Thanh toán qua VNPAY</span>
                 </>
               )}
             </Button>
@@ -870,7 +895,22 @@ export function BookingForm({ court, onCourtStatusChanged }) {
         <Form.Control.Feedback type="invalid">{formik.errors.note}</Form.Control.Feedback>
       </Form.Group>
 
-      {/* 5. Ước tính tổng tiền */}
+      {isAuthenticated && (
+        <Form.Group className="mb-3" controlId="booking-voucher">
+          <Form.Label className="fw-medium small">Voucher tích lũy</Form.Label>
+          <Form.Select name="voucherCode" value={formik.values.voucherCode} onChange={formik.handleChange}
+            disabled={loyaltyLoading || isNotBookable || formik.isSubmitting}>
+            <option value="">Không dùng voucher</option>
+            {availableVouchers.map(voucher => <option key={voucher.code} value={voucher.code}>
+              {voucher.code} — giảm {voucher.discountPercent}%, tối đa {formatCurrency(voucher.maxDiscount)}
+            </option>)}
+          </Form.Select>
+          <Form.Text>Cứ 20 giờ đã thanh toán và chơi xong nhận 1 voucher. Xem tiến độ và hạn dùng trong Hồ sơ.</Form.Text>
+          {loyaltyError && <div className="small text-danger mt-1">Không tải được voucher. <Button variant="link" size="sm" onClick={refetchLoyalty}>Thử lại</Button></div>}
+        </Form.Group>
+      )}
+
+      {/* 5. Giá sau ưu đãi được backend kiểm tra lại khi tạo booking. */}
       <div className="bg-primary-subtle bg-opacity-50 border border-primary-subtle rounded-3 p-3 mb-3">
         <div className="d-flex justify-content-between align-items-center mb-1">
           <span className="small text-secondary">Thời lượng:</span>
@@ -885,8 +925,11 @@ export function BookingForm({ court, onCourtStatusChanged }) {
           </span>
         </div>
         <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>
-          Tổng tiền chính xác được hệ thống tính khi xác nhận đơn đặt sân.
+          Đặt trên 5 giờ giảm 10%, tối đa 50.000đ. Voucher được tính trên giá sau ưu đãi này.
         </div>
+        {selectedDuration > 0 && <div className="border-top mt-2 pt-2"><BookingPriceBreakdown booking={displayedQuote} showTotal={false} /></div>}
+        {isAuthenticated && selectedDuration > 0 && quoteLoading && <div className="small mt-2">Đang tính ưu đãi...</div>}
+        {isAuthenticated && selectedDuration > 0 && quoteError && <div className="small text-danger mt-2">{getErrorMessage(quoteError, 'Không tính được ưu đãi. Vui lòng chọn lại voucher hoặc khung giờ.')}</div>}
       </div>
 
       {/* Lưu ý cho Guest */}
@@ -905,7 +948,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
         type="submit"
         variant="primary"
         className="w-100 py-2 fw-medium d-inline-flex align-items-center justify-content-center gap-2"
-        disabled={isNotBookable || formik.isSubmitting || availabilityLoading}
+        disabled={isNotBookable || formik.isSubmitting || availabilityLoading || (isAuthenticated && selectedDuration > 0 && (quoteLoading || Boolean(quoteError) || !currentQuote))}
       >
         {formik.isSubmitting ? (
           <>

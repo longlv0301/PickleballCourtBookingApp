@@ -154,7 +154,7 @@ export async function getBookingById(id, config = {}) {
 
 /**
  * Tạo URL thanh toán qua cổng thanh toán (sandbox) cho booking PENDING còn hạn.
- * Giữ nguyên theo Phương án B (chờ BE bổ sung POST /api/v1/bookings/{id}/pay).
+ * BE tạo URL VNPAY đã ký; giá tiền luôn lấy từ booking trong database.
  */
 export async function payBooking(id, config = {}) {
   try {
@@ -163,13 +163,13 @@ export async function payBooking(id, config = {}) {
   } catch (error) {
     if (error?.response?.status === 404) {
       const friendlyError = new Error(
-        'Cổng thanh toán đang được Backend hoàn thiện, vui lòng thử lại sau.',
+        'Không tìm thấy đơn đặt sân hoặc dịch vụ thanh toán. Vui lòng tải lại trang.',
       )
       friendlyError.response = {
         ...error.response,
         data: {
           ...error.response.data,
-          message: 'Cổng thanh toán đang được Backend hoàn thiện, vui lòng thử lại sau.',
+          message: 'Không tìm thấy đơn đặt sân hoặc dịch vụ thanh toán. Vui lòng tải lại trang.',
         },
       }
       throw friendlyError

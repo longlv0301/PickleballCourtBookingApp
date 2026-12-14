@@ -17,6 +17,11 @@ import project.group7.mock.dto.request.BookingCreateRequest;
 import project.group7.mock.dto.request.BookingDecisionRequest;
 import project.group7.mock.dto.response.BookingResponse;
 import project.group7.mock.service.BookingService;
+import project.group7.mock.service.PaymentService;
+import project.group7.mock.service.DiscountService;
+import project.group7.mock.dto.response.DiscountQuote;
+import project.group7.mock.dto.response.PaymentLinkResponse;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,6 +31,21 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingController {
     private final BookingService bookingService;
+    private final PaymentService paymentService;
+    private final DiscountService discounts;
+
+    @PostMapping("/quote")
+    @PreAuthorize("isAuthenticated()")
+    public DiscountQuote quote(@Valid @RequestBody BookingCreateRequest request, @AuthenticationPrincipal Jwt jwt) {
+        return discounts.preview(request, jwt.getSubject());
+    }
+
+    @PostMapping("/{id}/pay")
+    @PreAuthorize("isAuthenticated()")
+    public PaymentLinkResponse pay(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt,
+                                   HttpServletRequest request) {
+        return paymentService.createPayment(id, jwt.getSubject(), request.getRemoteAddr());
+    }
 
     // GET /api/v1/bookings - Admin xem toàn bộ đơn đặt sân
     @GetMapping
@@ -80,7 +100,7 @@ public class BookingController {
                 .body(bookingService.createBooking(request, jwt.getSubject()));
     }
 
-    // PATCH /api/v1/bookings/{id}/status - Chủ sân duyệt (CONFIRMED) / từ chối (REJECTED) / hoàn thành (COMPLETED)
+    // Legacy endpoint: manual status changes are rejected; valid VNPAY IPN confirms payment.
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public ResponseEntity<BookingResponse> updateBookingStatus(

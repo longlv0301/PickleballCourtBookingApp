@@ -51,6 +51,8 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         // Các endpoint công khai không cần Token
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payments/vnpay/ipn",
+                                "/api/v1/payments/vnpay/return", "/api/v1/payments/webhook").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/users").permitAll()
                         // Bắt buộc đăng nhập cho /me trước khi mở public toàn bộ GET /facilities/**
                         .requestMatchers(HttpMethod.GET, "/api/v1/facilities/me").authenticated()

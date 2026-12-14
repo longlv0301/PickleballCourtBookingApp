@@ -18,12 +18,19 @@ import project.group7.mock.entity.enums.*;
 import project.group7.mock.repository.BookingRepository;
 import project.group7.mock.repository.CourtRepository;
 import project.group7.mock.repository.UserRepository;
+import project.group7.mock.config.BookingProperties;
+import project.group7.mock.exception.custom.BusinessException;
+import project.group7.mock.exception.custom.ResourceNotFoundException;
+import project.group7.mock.service.PaymentService;
+import project.group7.mock.service.DiscountService;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.Locale;
 import java.util.List;
 
 @Service
@@ -33,12 +40,9 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
     private final CourtRepository courtRepository;
     private final UserRepository userRepository;
     private final ModelMapper modelMapper;
-
-    // Các trạng thái đang chiếm khung giờ sân
-    private static final List<BookingStatus> OCCUPIED_STATUSES = List.of(
-            BookingStatus.PENDING,
-            BookingStatus.APPROVED
-    );
+    private final Clock clock;
+    private final BookingProperties bookingProperties;
+    private final DiscountService discounts;
 
     @Transactional(readOnly = true)
     @Override
@@ -63,7 +67,7 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
     @Transactional(readOnly = true)
     @Override
     public List<BookingResponse> getBookedSlotsByCourtAndDate(Long courtId, LocalDate date) {
-        return bookingRepository.findByCourtIdAndBookingDateAndStatusIn(courtId, date, OCCUPIED_STATUSES)
+        return bookingRepository.findOccupiedSlots(courtId, date, OffsetDateTime.now(clock))
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
@@ -88,19 +92,24 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
     @Transactional
     @Override
     public BookingResponse createBooking(BookingCreateRequest request, String userEmail) {
-        var user = findUserByEmailOrThrow(userEmail);
+        var user = userRepository.findByEmailForUpdate(userEmail.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new IllegalArgumentException("Tài khoản của bạn hiện không hoạt động");
         }
 
-        Court court = courtRepository.findById(request.getCourtId())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sân với ID: " + request.getCourtId()));
+        Court court = courtRepository.findByIdForUpdate(request.getCourtId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sân với ID: " + request.getCourtId()));
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        if (bookingRepository.countLivePending(user.getId(), now) >= 2) {
+            throw BusinessException.conflict("TOO_MANY_PENDING", "Bạn chỉ được có tối đa 2 đơn đang chờ thanh toán.");
+        }
 
         Facility facility = court.getFacility();
 
         // Kiểm tra trạng thái hoạt động của Sân và Cơ sở
         if (facility.getStatus() != FacilityStatus.ACTIVE || court.getStatus() != CourtStatus.ACTIVE) {
-            throw new IllegalArgumentException("Sân hoặc cơ sở hiện đang tạm ngưng hoạt động");
+            throw BusinessException.conflict("COURT_NOT_BOOKABLE", "Sân hoặc cơ sở hiện đang tạm ngưng hoạt động");
         }
 
         // Kiểm tra khung giờ hợp lệ
@@ -115,9 +124,9 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
             throw new IllegalArgumentException("Thời lượng đặt sân tối thiểu là 30 phút");
         }
 
-        if (request.getBookingDate().isEqual(LocalDate.now()) && !startTime.isAfter(LocalTime.now())) {
-            throw new IllegalArgumentException("Giờ bắt đầu phải lớn hơn thời gian hiện tại");
-        }
+        OffsetDateTime startsAt = request.getBookingDate().atTime(startTime)
+                .atZone(bookingProperties.timeZone()).toOffsetDateTime();
+        if (!startsAt.isAfter(now)) throw new IllegalArgumentException("Giờ bắt đầu phải lớn hơn thời gian hiện tại");
 
         // Kiểm tra nằm trong giờ mở/đóng cửa của cơ sở
         if (startTime.isBefore(facility.getOpenTime()) || endTime.isAfter(facility.getCloseTime())) {
@@ -128,15 +137,15 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
 
         // Kiểm tra trùng lịch đặt sân
         boolean isOverlapping = bookingRepository.existsOverlappingBooking(
-                court.getId(), request.getBookingDate(), startTime, endTime, OCCUPIED_STATUSES);
+                court.getId(), request.getBookingDate(), startTime, endTime, now);
         if (isOverlapping) {
-            throw new IllegalArgumentException("Khung giờ này đã có người đặt, vui lòng chọn khung giờ khác");
+            throw BusinessException.conflict("BOOKING_OVERLAP", "Khung giờ này đã có người đặt, vui lòng chọn khung giờ khác");
         }
 
-        // Tự động tính tổng tiền = pricePerHour * (số phút / 60), làm tròn theo DECIMAL(10,0)
-        BigDecimal totalPrice = court.getPricePerHour()
-                .multiply(BigDecimal.valueOf(minutes))
-                .divide(BigDecimal.valueOf(60), 0, RoundingMode.HALF_UP);
+        var quote = discounts.calculate(court, user, minutes, request.getVoucherCode(), now, true);
+        OffsetDateTime expiresAt = now.plus(bookingProperties.holdDuration()).isBefore(startsAt)
+                ? now.plus(bookingProperties.holdDuration()) : startsAt;
+        if (quote.voucherExpiresAt() != null && quote.voucherExpiresAt().isBefore(expiresAt)) expiresAt = quote.voucherExpiresAt();
 
         Booking booking = Booking.builder()
                 .user(user)
@@ -144,12 +153,17 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
                 .bookingDate(request.getBookingDate())
                 .startTime(startTime)
                 .endTime(endTime)
-                .totalPrice(totalPrice)
+                .basePricePerHour(quote.basePricePerHour()).originalPrice(quote.originalPrice())
+                .bulkDiscount(quote.bulkDiscount()).voucherDiscount(quote.voucherDiscount())
+                .voucherCode(quote.voucherCode()).totalPrice(quote.totalPrice())
                 .status(BookingStatus.PENDING)
+                .expiresAt(expiresAt)
                 .note(request.getNote() != null ? request.getNote().trim() : null)
                 .build();
 
-        return mapToResponse(bookingRepository.save(booking));
+        bookingRepository.saveAndFlush(booking);
+        discounts.reserveVoucher(booking);
+        return mapToResponse(booking);
     }
 
     @Transactional
@@ -164,33 +178,25 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
             throw new AccessDeniedException("Chỉ chủ cơ sở hoặc quản trị viên mới có quyền duyệt đơn này");
         }
 
-        if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.REJECTED) {
-            throw new IllegalArgumentException("Không thể cập nhật trạng thái cho đơn đã hủy hoặc đã từ chối");
-        }
-
-        booking.setStatus(request.getStatus());
-        if (request.getDecisionNote() != null && !request.getDecisionNote().isBlank()) {
-            booking.setDecisionNote(request.getDecisionNote().trim());
-        }
-
-        return mapToResponse(bookingRepository.save(booking));
+        throw BusinessException.conflict("INVALID_BOOKING_STATE",
+                "Đơn đặt sân được xác nhận tự động sau thanh toán và không thể duyệt thủ công.");
     }
 
     @Transactional
     @Override
     public BookingResponse cancelMyBooking(Long id, String reason, String userEmail) {
-        Booking booking = findBookingOrThrow(id);
+        Booking booking = bookingRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân"));
         User currentUser = findUserByEmailOrThrow(userEmail);
 
         if (!booking.getUser().getId().equals(currentUser.getId())) {
             throw new AccessDeniedException("Bạn chỉ có thể hủy đơn đặt sân của chính mình");
         }
 
-        if (booking.getStatus() != BookingStatus.PENDING && booking.getStatus() != BookingStatus.APPROVED) {
-            throw new IllegalArgumentException("Chỉ có thể hủy đơn đang ở trạng thái PENDING hoặc CONFIRMED");
-        }
+        PaymentService.requirePayable(booking, OffsetDateTime.now(clock));
 
         booking.setStatus(BookingStatus.CANCELLED);
+        discounts.releaseVoucher(booking);
         booking.setDecisionNote(reason != null && !reason.isBlank()
                 ? "Khách hủy: " + reason.trim()
                 : "Khách hàng tự hủy đơn");
@@ -200,16 +206,21 @@ public class BookingServiceImpl implements project.group7.mock.service.BookingSe
 
     private Booking findBookingOrThrow(Long id) {
         return bookingRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn đặt sân với ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt sân với ID: " + id));
     }
 
     private User findUserByEmailOrThrow(String email) {
-        return userRepository.findByEmail(email.trim().toLowerCase())
+        return userRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT))
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản với email: " + email));
     }
 
     private BookingResponse mapToResponse(Booking booking) {
         BookingResponse response = modelMapper.map(booking, BookingResponse.class);
+        boolean livePending = booking.getStatus() == BookingStatus.PENDING && booking.getExpiresAt() != null
+                && OffsetDateTime.now(clock).isBefore(booking.getExpiresAt());
+        if (booking.getStatus() == BookingStatus.PENDING && !livePending) response.setStatus(BookingStatus.EXPIRED);
+        response.setCanPay(livePending && !booking.isPaymentReviewRequired());
+        response.setCanCancel(livePending && !booking.isPaymentReviewRequired());
         if (booking.getUser() != null) {
             response.setUserId(booking.getUser().getId());
             response.setUserFullName(booking.getUser().getFullName());

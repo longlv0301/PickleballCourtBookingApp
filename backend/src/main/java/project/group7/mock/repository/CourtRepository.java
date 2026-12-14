@@ -4,13 +4,19 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 import project.group7.mock.entity.Court;
 import project.group7.mock.entity.enums.CourtStatus;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 public interface CourtRepository extends JpaRepository<Court, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Court c WHERE c.id = :id")
+    Optional<Court> findByIdForUpdate(@Param("id") Long id);
     Page<Court> findByFacilityId(Long facilityId, Pageable pageable);
 
     boolean existsByFacilityIdAndNameIgnoreCase(Long facilityId, String name);

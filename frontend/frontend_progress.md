@@ -1,5 +1,9 @@
 # Frontend Progress — Hệ thống Quản lý Sân Pickleball
 
+> **Discount 2026-12-14:** Đặt trên 5h giảm 10%, tối đa 50.000đ; cộng 20h đã thanh toán và chơi xong nhận 1 voucher 10%, tối đa 50.000đ, hạn 30 ngày. Có cộng dồn theo thứ tự giảm giờ dài rồi voucher. Form có báo giá backend và chọn voucher; trang Hồ sơ có tiến độ và danh sách voucher. Xem `../backend/DISCOUNTS.md`.
+
+> **Cập nhật 2026-12-14:** Đã triển khai backend VNPAY Sandbox trên PostgreSQL và nối với UI hiện có: tạo payment URL, IPN GET có xác thực chữ ký/số tiền, giữ chỗ 10 phút, `expiresAt`/`paidAt`/`paymentRef`, trạng thái cần đối soát và chặn duyệt tay. Return URL đi qua backend để ánh xạ mã giao dịch sang booking; trang kết quả chỉ tin trạng thái từ API. Xem `../backend/PAYMENTS.md`. Kiểm thử cổng VNPAY end-to-end còn cần merchant sandbox và cấu hình IPN HTTPS công khai.
+
 > **Single Source of Truth** cho toàn bộ quá trình phát triển Frontend (React + Vite).
 
 > Tài liệu tham chiếu: [Pickleball Court Management System.md](../Pickleball%20Court%20Management%20System.md) (thư mục gốc repo).
@@ -144,9 +148,9 @@ frontend/
 | `/bookings`                            | POST   | Tạo booking mới (`startTime`/`endTime` gửi `HH:mm:00`)                                                                  | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
 | `/bookings/me`                         | GET    | Danh sách booking của mình (lọc `status`/`fromDate`/`toDate` phía client khi có bộ lọc)                                 | `MyBookings`                                      | Đã tích hợp `MyBookings` |
 | `/bookings/{id}`                       | GET    | Chi tiết một booking của mình                                                                                           | `BookingDetailModal`, `PaymentResult`             | Đã tích hợp |
-| `/bookings/{id}/pay` _(chờ BE)_        | POST   | Tạo URL thanh toán sandbox (Phương án B: giữ UI + fallback thông báo thân thiện khi BE trả 404)                         | `BookingForm`, `MyBookings`, `BookingDetailModal`, `PaymentResult` | Chờ BE bổ sung |
+| `/bookings/{id}/pay`                   | POST   | Tạo URL VNPAY Sandbox đã ký, giá từ database; chỉ người đặt được thanh toán đơn còn hạn                                | `BookingForm`, `MyBookings`, `BookingDetailModal`, `PaymentResult` | Đã triển khai |
 | `/bookings/{id}/cancel`                | PATCH  | Hủy booking của mình                                                                                                    | `MyBookings`, `BookingDetailModal`                | Đã tích hợp |
-| `/payments/webhook` _(chờ BE)_         | POST   | Webhook/IPN cổng thanh toán tự chuyển `APPROVED` (mới mô phỏng trong `mock/server.js`)                                  | `mock/server.js`                                  | Chờ BE bổ sung |
+| `/payments/vnpay/ipn`, `/payments/webhook` | GET | IPN VNPAY xác thực chữ ký/số tiền và tự chuyển `APPROVED`; return riêng không duyệt đơn                               | Backend; `PaymentResult` đọc lại trạng thái        | Đã triển khai; cần cấu hình IPN HTTPS |
 | `/facilities/me`                       | GET    | Danh sách cơ sở của Owner                                                                                               | `OwnerFacilities`, `OwnerCourts`, `OwnerBookings` | Đã tích hợp |
 | `/facilities`                          | POST   | Tạo cơ sở mới (kèm `openTime`, `closeTime`)                                                                             | `FacilityFormModal`                               | Đã tích hợp |
 | `/facilities/{id}`                     | PUT    | Cập nhật cơ sở của Owner (bảo toàn `mapLayout` khi sửa form; cũng dùng để lưu `mapLayout` từ `OwnerFacilityMap`)        | `FacilityFormModal`, `OwnerFacilityMap`           | Đã tích hợp |
@@ -459,7 +463,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 - **Đang làm:** **Đã hoàn tất 100% toàn bộ lộ trình Frontend (`[FE-001]`–`[FE-035]`, Giai đoạn 0 → Giai đoạn 6)!**
 - **Theo dõi sau bàn giao:**
-  - Nối tiếp luồng thanh toán tự động (`POST /api/v1/bookings/{id}/pay`, `/payments/webhook`, `expiresAt`, `paidAt`, `paymentRef`) ngay khi team BE hoàn thiện endpoint tương ứng (UI & fallback FE đã sẵn sàng).
+  - Luồng VNPAY đã được triển khai ngày 2026-12-14. Bước tiếp theo là điền merchant sandbox, cấu hình IPN HTTPS và kiểm thử end-to-end trên cổng VNPAY theo `../backend/PAYMENTS.md`.
 
 ### Ghi chú phiên hiện tại (2026-12-12)
 
@@ -532,7 +536,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ### 9.1 Vấn đề / Tech debt hiện tại
 
-- **Đồng bộ BE `/api/v1/*` (Phương án B):** Spring Boot BE đã có các CRUD cơ bản nhưng chưa triển khai cổng thanh toán (`POST /bookings/{id}/pay`, `/payments/webhook`, `expiresAt`, tự động `EXPIRED`). FE đã chuyển sang gọi trực tiếp BE `/api/v1/*` cho toàn bộ chức năng còn lại và giữ nguyên UI thanh toán để nối tiếp ngay khi BE bổ sung.
+- **Thanh toán VNPAY:** Backend và frontend đã nối luồng thanh toán, thời hạn giữ chỗ và xử lý giao dịch cần đối soát. Kiểm thử thực tế với VNPAY còn phụ thuộc thông tin merchant và IPN HTTPS công khai. Backend trả lỗi 503 thân thiện nếu cổng thanh toán chưa được bật/cấu hình.
 
 ### 9.2 Quyết định thiết kế
 

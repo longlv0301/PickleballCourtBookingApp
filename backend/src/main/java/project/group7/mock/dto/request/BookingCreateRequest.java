@@ -31,4 +31,11 @@ public class BookingCreateRequest {
 
     @Size(max = 255, message = "Ghi chú tối đa 255 ký tự")
     private String note;
+
+    @Size(max = 40, message = "Mã voucher không được quá 40 ký tự")
+    private String voucherCode;
+
+    public BookingCreateRequest(Long courtId, LocalDate bookingDate, LocalTime startTime, LocalTime endTime, String note) {
+        this(courtId, bookingDate, startTime, endTime, note, null);
+    }
 }

@@ -20,6 +20,7 @@ import CountdownTimer from '../components/CountdownTimer.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import Loading from '../components/Loading.jsx'
+import BookingPriceBreakdown from '../components/BookingPriceBreakdown.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { BOOKING_STATUS, ERROR_CODES } from '../utils/constants.js'
@@ -27,8 +28,8 @@ import { extractApiError, getErrorMessage } from '../utils/errorHelper.js'
 import { formatCurrency } from '../utils/formatCurrency.js'
 import { formatDate, formatDateTime, formatTimeRange } from '../utils/formatDate.js'
 
-const MAX_WEBHOOK_RETRIES = 3
-const WEBHOOK_RETRY_DELAY_MS = 1500
+const MAX_WEBHOOK_RETRIES = 10
+const WEBHOOK_RETRY_DELAY_MS = 2000
 
 export function PaymentResult() {
   const navigate = useNavigate()
@@ -36,11 +37,9 @@ export function PaymentResult() {
   const [retryCount, setRetryCount] = useState(0)
   const [retryingPay, setRetryingPay] = useState(false)
 
-  const bookingId =
-    searchParams.get('bookingId') ||
-    searchParams.get('orderId') ||
-    searchParams.get('vnp_TxnRef') ||
-    ''
+  // VNPAY transaction references are mapped to booking IDs by the backend return endpoint.
+  const bookingId = searchParams.get('bookingId') || searchParams.get('orderId') || ''
+  const returnError = searchParams.get('error')
 
   const gatewayCode =
     searchParams.get('resultCode') ?? searchParams.get('vnp_ResponseCode') ?? ''
@@ -69,7 +68,7 @@ export function PaymentResult() {
     booking?.status === BOOKING_STATUS.PENDING &&
     retryCount < MAX_WEBHOOK_RETRIES
 
-  // Nếu cổng thanh toán báo thành công nhưng webhook về trễ, tự động đồng bộ lại tối đa 3 lần
+  // Chỉ dùng trạng thái booking từ backend để kết luận thanh toán thành công.
   useEffect(() => {
     if (!shouldPollWebhook) return undefined
 
@@ -114,8 +113,10 @@ export function PaymentResult() {
           <Card.Body className="py-5">
             <EmptyState
               icon={SearchX}
-              title="Không tìm thấy thông tin giao dịch"
-              description="Đường dẫn kết quả thanh toán thiếu mã đơn đặt sân. Vui lòng kiểm tra trạng thái đơn trong lịch sử đặt sân của bạn."
+              title={returnError ? 'Không xác thực được kết quả thanh toán' : 'Không tìm thấy thông tin giao dịch'}
+              description={returnError
+                ? 'Kết quả chuyển về không hợp lệ. Vui lòng kiểm tra trạng thái đơn trong lịch sử đặt sân; không thanh toán lại nếu tài khoản đã bị trừ tiền.'
+                : 'Đường dẫn kết quả thanh toán thiếu mã đơn đặt sân. Vui lòng kiểm tra trạng thái đơn trong lịch sử đặt sân của bạn.'}
               actionLabel="Xem lịch sử đặt sân"
               onAction={() => navigate('/my-bookings')}
             />
@@ -236,6 +237,13 @@ export function PaymentResult() {
             )}
           </div>
 
+          {booking.paymentReviewRequired && (
+            <Alert variant="warning" className="small">
+              Có giao dịch cần đối soát do thanh toán đến sau khi đơn đã hết hạn, đã hủy hoặc đã được thanh toán.
+              Vui lòng liên hệ hỗ trợ và cung cấp mã đơn #{booking.id}. Không thanh toán thêm cho đơn này.
+            </Alert>
+          )}
+
           {/* Đồng hồ đếm ngược nếu vẫn PENDING */}
           {isPending && booking.expiresAt && (
             <Alert
@@ -291,6 +299,7 @@ export function PaymentResult() {
               </strong>
             </div>
 
+            <div className="border-top pt-2 mt-2"><BookingPriceBreakdown booking={booking} showTotal={false} /></div>
             <div className="d-flex justify-content-between align-items-center pt-2 mt-2 border-top">
               <span className="text-secondary fw-medium">Tổng thanh toán</span>
               <strong className="fs-5 text-primary">{formatCurrency(booking.totalPrice)}</strong>

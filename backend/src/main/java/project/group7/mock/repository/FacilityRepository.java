@@ -18,10 +18,10 @@ public interface FacilityRepository extends JpaRepository<Facility,Long> {
 
     @Query("""
             SELECT f FROM Facility f
-            WHERE (:keyword IS NULL OR LOWER(f.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                   OR LOWER(f.address) LIKE LOWER(CONCAT('%', :keyword, '%')))
-              AND (:city IS NULL OR LOWER(f.city) = LOWER(:city))
-              AND (:district IS NULL OR LOWER(f.district) = LOWER(:district))
+            WHERE (CAST(:keyword AS string) IS NULL OR LOWER(f.name) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))
+                   OR LOWER(f.address) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))
+              AND (CAST(:city AS string) IS NULL OR LOWER(f.city) = LOWER(CAST(:city AS string)))
+              AND (CAST(:district AS string) IS NULL OR LOWER(f.district) = LOWER(CAST(:district AS string)))
               AND (:status IS NULL OR f.status = :status)
             """)
     Page<Facility> searchFacilities(

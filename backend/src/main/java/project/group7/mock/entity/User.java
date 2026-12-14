@@ -42,6 +42,14 @@ public class User extends BaseEntity {
     @Column(name = "status", nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
 
+    @Builder.Default
+    @Column(name = "loyalty_minutes", nullable = false)
+    private long loyaltyMinutes = 0;
+
+    @Builder.Default
+    @Column(name = "loyalty_milestones", nullable = false)
+    private long loyaltyMilestones = 0;
+
     @PrePersist
     @PreUpdate
     private void normalizeEmail() {

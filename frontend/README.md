@@ -2,6 +2,9 @@
 
 Ứng dụng web Frontend (React + Vite) cho **Hệ thống Quản lý & Đặt Sân Pickleball**, kết nối với Spring Boot REST API (`/api/v1`).
 
+Luồng thanh toán đã nối với VNPAY Sandbox ở backend/PostgreSQL. Cấu hình merchant, Return URL và IPN HTTPS được mô tả tại [backend/PAYMENTS.md](../backend/PAYMENTS.md).
+Giảm giá trên 5 giờ và voucher tích lũy đã có trong form đặt sân, chi tiết đơn và Hồ sơ. Quy tắc và API: [backend/DISCOUNTS.md](../backend/DISCOUNTS.md).
+
 > Theo dõi chi tiết tiến độ phát triển tại [frontend_progress.md](./frontend_progress.md).
 
 ---

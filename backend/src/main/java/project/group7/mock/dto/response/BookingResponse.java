@@ -28,9 +28,22 @@ public class BookingResponse {
     private LocalTime startTime;
     private LocalTime endTime;
     private BigDecimal totalPrice;
+    private BigDecimal basePricePerHour;
+    private BigDecimal originalPrice;
+    private BigDecimal bulkDiscount;
+    private BigDecimal voucherDiscount;
+    private String voucherCode;
+    private OffsetDateTime loyaltyCreditedAt;
+    private long loyaltyEarnedMinutes;
     private BookingStatus status;
     private String note;
     private String decisionNote;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
+    private OffsetDateTime expiresAt;
+    private OffsetDateTime paidAt;
+    private String paymentRef;
+    private boolean paymentReviewRequired;
+    private boolean canPay;
+    private boolean canCancel;
 }

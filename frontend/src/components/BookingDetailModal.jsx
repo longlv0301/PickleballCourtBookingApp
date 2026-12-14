@@ -16,6 +16,7 @@ import {
 import { Link } from 'react-router-dom'
 import bookingApi from '../api/bookingApi.js'
 import CountdownTimer from './CountdownTimer.jsx'
+import BookingPriceBreakdown from './BookingPriceBreakdown.jsx'
 import ErrorMessage from './ErrorMessage.jsx'
 import Loading from './Loading.jsx'
 import StatusBadge from './StatusBadge.jsx'
@@ -116,6 +117,7 @@ export function BookingDetailModal({
               </div>
             </div>
 
+            <BookingPriceBreakdown booking={booking} showTotal={false} />
             {/* Thông tin hạn thanh toán khi PENDING */}
             {booking.status === BOOKING_STATUS.PENDING && booking.expiresAt && (
               <Alert variant="warning" className="mb-0 d-flex align-items-start gap-2">

@@ -7,6 +7,7 @@ import project.group7.mock.entity.enums.BookingStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 
 @Getter
 @Setter
@@ -43,6 +44,30 @@ public class Booking extends BaseEntity {
     @Column(name = "total_price", nullable = false, precision = 10, scale = 0)
     private BigDecimal totalPrice;
 
+    @Column(name = "base_price_per_hour", precision = 10, scale = 0)
+    private BigDecimal basePricePerHour;
+
+    @Column(name = "original_price", precision = 10, scale = 0)
+    private BigDecimal originalPrice;
+
+    @Builder.Default
+    @Column(name = "bulk_discount", nullable = false, precision = 10, scale = 0)
+    private BigDecimal bulkDiscount = BigDecimal.ZERO;
+
+    @Builder.Default
+    @Column(name = "voucher_discount", nullable = false, precision = 10, scale = 0)
+    private BigDecimal voucherDiscount = BigDecimal.ZERO;
+
+    @Column(name = "voucher_code", length = 40)
+    private String voucherCode;
+
+    @Column(name = "loyalty_credited_at")
+    private OffsetDateTime loyaltyCreditedAt;
+
+    @Builder.Default
+    @Column(name = "loyalty_earned_minutes", nullable = false)
+    private long loyaltyEarnedMinutes = 0;
+
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -53,5 +78,17 @@ public class Booking extends BaseEntity {
 
     @Column(name = "decision_note", length = 255)
     private String decisionNote;
+
+    @Column(name = "expires_at")
+    private OffsetDateTime expiresAt;
+
+    @Column(name = "paid_at")
+    private OffsetDateTime paidAt;
+
+    @Column(name = "payment_ref", length = 64, unique = true)
+    private String paymentRef;
+
+    @Column(name = "payment_review_required", nullable = false)
+    private boolean paymentReviewRequired;
 }
 
