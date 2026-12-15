@@ -1,5 +1,7 @@
 # Frontend Progress — Hệ thống Quản lý Sân Pickleball
 
+> **AI chat 2026-12-15 [FE-036]:** Thêm AIChatBox trong Layout, gọi POST /chat/messages bằng JWT qua chatApi; câu trả lời văn bản, thẻ sân gợi ý, trạng thái chờ/lỗi/thử lại, lịch sử 5 lượt đã thành công, xóa theo tài khoản. Đã qua 5 unit tests, lint/build và kiểm tra trình duyệt với Gemini thật, mở sân gợi ý, giữ hội thoại khi chuyển trang, viewport 390px và đăng xuất. Xem `../backend/AI_CHAT.md` bước 7.
+
 > **Discount 2026-12-14:** Đặt trên 5h giảm 10%, tối đa 50.000đ; cộng 20h đã thanh toán và chơi xong nhận 1 voucher 10%, tối đa 50.000đ, hạn 30 ngày. Có cộng dồn theo thứ tự giảm giờ dài rồi voucher. Form có báo giá backend và chọn voucher; trang Hồ sơ có tiến độ và danh sách voucher. Xem `../backend/DISCOUNTS.md`.
 
 > **Cập nhật 2026-12-14:** Đã triển khai backend VNPAY Sandbox trên PostgreSQL và nối với UI hiện có: tạo payment URL, IPN GET có xác thực chữ ký/số tiền, giữ chỗ 10 phút, `expiresAt`/`paidAt`/`paymentRef`, trạng thái cần đối soát và chặn duyệt tay. Return URL đi qua backend để ánh xạ mã giao dịch sang booking; trang kết quả chỉ tin trạng thái từ API. Xem `../backend/PAYMENTS.md`. Kiểm thử cổng VNPAY end-to-end còn cần merchant sandbox và cấu hình IPN HTTPS công khai.
@@ -459,11 +461,15 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ---
 
+### Giai đoạn 7: AI chat box (bổ sung theo yêu cầu người dùng)
+
+- [x] **[FE-036]** Nút chat dùng chung trong Layout; ô nhập và lịch sử giới hạn; gửi câu hỏi qua API có JWT; hiển thị câu trả lời và thẻ sân từ backend; xử lý pending/error/retry và xóa hội thoại; responsive, bàn phím và reset khi đổi tài khoản.
+
 ## 7. Đang thực hiện (Current Focus)
 
-- **Đang làm:** **Đã hoàn tất 100% toàn bộ lộ trình Frontend (`[FE-001]`–`[FE-035]`, Giai đoạn 0 → Giai đoạn 6)!**
+- **Đang làm:** Đã hoàn tất lộ trình `[FE-001]`–`[FE-035]` và phần AI chat `[FE-036]`. Tiếp tục cùng người dùng kiểm tra và điều chỉnh trải nghiệm theo nhu cầu.
 - **Theo dõi sau bàn giao:**
-  - Luồng VNPAY đã được triển khai ngày 2026-12-14. Bước tiếp theo là điền merchant sandbox, cấu hình IPN HTTPS và kiểm thử end-to-end trên cổng VNPAY theo `../backend/PAYMENTS.md`.
+  - VNPAY đang chờ hỗ trợ kỹ thuật kiểm tra IPN của tài khoản Sandbox; xem `../PROJECT_STATUS.md`. Không xác nhận thanh toán dựa vào Return URL hoặc chat AI.
 
 ### Ghi chú phiên hiện tại (2026-12-12)
 
@@ -475,6 +481,8 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 ---
 
 ## 8. Nhật ký thay đổi (Changelog)
+
+- **2026-12-15 [FE-036]:** Thêm `AIChatBox.jsx`, `ChatCourtCard.jsx`, `chatApi.js`, `chatUtils.js`, CSS responsive và 5 unit tests; nối Gemini backend, kiểm tra lỗi kết nối/thử lại thực tế, hội thoại tiếp nối, sân #1/#2, chuyển trang và xóa dữ liệu sau đăng xuất. Sửa chiều rộng khung chat để không tràn do thanh cuộn trên viewport 390px. Không thêm thư viện.
 
 | Ngày       | Task ID    | Đã làm gì                                                                                                                                                                                                                                                                                                                                                                       | File đã đổi                                                                                                                                                                                 | Ghi chú                                                           |
 | :--------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------- |

@@ -1,6 +1,7 @@
 import { Container } from 'react-bootstrap'
 import { Outlet } from 'react-router-dom'
 import Navbar from './Navbar.jsx'
+import AIChatBox from './AIChatBox.jsx'
 
 export function Layout({ children = null }) {
   return (
@@ -15,6 +16,7 @@ export function Layout({ children = null }) {
           <span>Đặt sân trực tuyến nhanh chóng · Giờ mở cửa 06:00 – 22:00</span>
         </Container>
       </footer>
+      <AIChatBox />
     </div>
   )
 }

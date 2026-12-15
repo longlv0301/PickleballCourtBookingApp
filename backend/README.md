@@ -2,6 +2,8 @@
 
 Backend dùng Java 17, Spring Boot và PostgreSQL. Các entity và `src/main/resources/data.sql` được dùng lại từ code của team.
 
+Hướng dẫn chạy hằng ngày trên máy hiện tại và demo HTTPS: [RUN_LOCAL.md](../RUN_LOCAL.md). AI chat Gemini: [AI_CHAT.md](AI_CHAT.md). VNPAY đang chờ hỗ trợ kỹ thuật kiểm tra IPN; theo dõi [PROJECT_STATUS.md](../PROJECT_STATUS.md).
+
 Luồng thanh toán VNPAY Sandbox và hướng dẫn đăng ký IPN: [PAYMENTS.md](./PAYMENTS.md).
 Ưu đãi booking trên 5 giờ, tích lũy 20 giờ và voucher: [DISCOUNTS.md](./DISCOUNTS.md).
 

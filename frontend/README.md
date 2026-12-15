@@ -2,8 +2,11 @@
 
 Ứng dụng web Frontend (React + Vite) cho **Hệ thống Quản lý & Đặt Sân Pickleball**, kết nối với Spring Boot REST API (`/api/v1`).
 
+Hướng dẫn chạy local và mở HTTPS bằng Cloudflare để demo: [RUN_LOCAL.md](../RUN_LOCAL.md).
+
 Luồng thanh toán đã nối với VNPAY Sandbox ở backend/PostgreSQL. Cấu hình merchant, Return URL và IPN HTTPS được mô tả tại [backend/PAYMENTS.md](../backend/PAYMENTS.md).
 Giảm giá trên 5 giờ và voucher tích lũy đã có trong form đặt sân, chi tiết đơn và Hồ sơ. Quy tắc và API: [backend/DISCOUNTS.md](../backend/DISCOUNTS.md).
+AI chat box Gemini đã tích hợp: nút **Trợ lý AI** góc dưới bên phải, hỏi–đáp về sân/ưu đãi/thanh toán và thẻ sân gợi ý dẫn tới trang chi tiết. Cần đăng nhập để gửi câu hỏi. Cấu hình và luồng xử lý: [backend/AI_CHAT.md](../backend/AI_CHAT.md).
 
 > Theo dõi chi tiết tiến độ phát triển tại [frontend_progress.md](./frontend_progress.md).
 
@@ -67,6 +70,7 @@ VITE_API_URL=http://localhost:8080/api/v1
 | `npm run build` | Build bản production vào thư mục `dist/` (có tách chunk route & vendor) |
 | `npm run preview` | Xem trước bản build production ở local |
 | `npm run lint` | Kiểm tra quy tắc mã nguồn bằng ESLint |
+| `npm test` | Kiểm thử xử lý lịch sử chat, dữ liệu trả về và thông báo lỗi bằng Node test runner |
 
 *(Lưu ý: Script `npm run mock` / `npm run mock:raw` chỉ phục vụ giai đoạn phát triển độc lập ban đầu với hợp đồng `/api/*` cũ; hiện ứng dụng đã chuyển sang tích hợp trực tiếp với Spring Boot Backend `/api/v1/*`.)*
 
@@ -93,7 +97,7 @@ frontend/
 ├── .env.example          # Mẫu biến môi trường
 ├── vite.config.js        # Cấu hình Vite + code-splitting vendor
 ├── src/
-│   ├── api/              # axiosClient & 5 module API (auth, court, booking, owner, admin)
+│   ├── api/              # axiosClient & các module auth, court, booking, owner, admin, discount, chat
 │   ├── components/       # UI dùng chung, ErrorBoundary, BookingForm, map/ (Konva), owner/, admin/
 │   ├── context/          # AuthContext (đồng bộ phiên qua GET /users/me)
 │   ├── hooks/            # useAuth, useFetch
@@ -114,3 +118,4 @@ frontend/
 
 - **Lưu trữ JWT tại `localStorage`:** Ứng dụng lưu `accessToken` trong `localStorage` (stateless JWT, không dùng refresh token) và tự động đồng bộ thông tin/vai trò/trạng thái người dùng qua `GET /users/me` khi tải lại trang. Cách lưu này có rủi ro bị đọc token nếu xảy ra lỗ hổng **XSS** và **chỉ được chấp nhận trong phạm vi mock project**. Khi triển khai thực tế (production), nên chuyển sang lưu token trong **`HttpOnly; Secure; SameSite` cookie** kết hợp cơ chế chống CSRF.
 - **Phân quyền:** Việc ẩn menu và bảo vệ route (`ProtectedRoute`) ở Frontend chỉ nhằm phục vụ trải nghiệm người dùng; Backend mới là lớp kiểm tra quyền và quyền sở hữu tài nguyên thực sự.
+- **AI chat:** Gemini API key chỉ nằm trong backend. Frontend hiển thị câu trả lời bằng văn bản, không chèn HTML. Hội thoại chỉ giữ trong RAM phiên trang, xóa khi tải lại trang/đăng xuất/đổi tài khoản; không lưu vào localStorage hoặc database.
