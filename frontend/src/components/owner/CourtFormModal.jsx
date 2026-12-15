@@ -197,7 +197,11 @@ export function CourtFormModal({
                 : ''
 
             return (
-              <Form noValidate onSubmit={onFormSubmit}>
+              <Form
+                noValidate
+                onSubmit={onFormSubmit}
+                className="d-flex flex-column flex-grow-1 overflow-hidden"
+              >
                 <Modal.Body>
                   {submitError && (
                     <Alert variant="danger" className="mb-3">
@@ -217,7 +221,7 @@ export function CourtFormModal({
                           onChange={handleChange}
                           onBlur={handleBlur}
                           isInvalid={Boolean(touched.facilityId && errors.facilityId)}
-                          disabled={isSubmitting || facilitiesLoading}
+                          disabled={isSubmitting || facilitiesLoading || isEditMode}
                         >
                           <option value="">
                             {facilitiesLoading ? 'Đang tải danh sách cơ sở...' : '-- Chọn cơ sở --'}
@@ -234,6 +238,11 @@ export function CourtFormModal({
                         <Form.Control.Feedback type="invalid">
                           {errors.facilityId}
                         </Form.Control.Feedback>
+                        {isEditMode && (
+                          <Form.Text className="text-muted">
+                            Không thể chuyển sân sang cơ sở khác sau khi tạo.
+                          </Form.Text>
+                        )}
                       </Form.Group>
                     </Col>
 

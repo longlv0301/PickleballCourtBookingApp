@@ -93,17 +93,12 @@ export function OwnerFacilities() {
 
     try {
       await ownerApi.deleteFacility(deleteTarget.id)
-      toast.success(`Đã xóa cơ sở "${deleteTarget.name}".`)
+      toast.success(`Đã chuyển cơ sở "${deleteTarget.name}" sang Ngừng hoạt động.`)
       setDeleteTarget(null)
-
-      if (facilities.length === 1 && page > 0) {
-        setPage((prev) => Math.max(0, prev - 1))
-      } else {
-        refetch()
-      }
+      refetch()
     } catch (err) {
       toast.error(
-        getErrorMessage(err, 'Không thể xóa cơ sở. Vui lòng thử lại hoặc chuyển sang Ngừng hoạt động.'),
+        getErrorMessage(err, 'Không thể ngừng hoạt động cơ sở. Vui lòng thử lại.'),
       )
       setDeleteTarget(null)
     } finally {
@@ -229,35 +224,41 @@ export function OwnerFacilities() {
                       </td>
 
                       <td className="text-end">
-                        <div className="d-inline-flex align-items-center gap-2">
+                        <div className="d-inline-flex align-items-center gap-2 flex-nowrap">
                           <Button
                             as={Link}
                             to={`/owner/facilities/${facility.id}/map`}
                             variant="outline-success"
                             size="sm"
-                            className="d-inline-flex align-items-center gap-1"
+                            className="d-inline-flex align-items-center gap-1 text-nowrap"
                             title="Thiết kế sơ đồ cụm sân"
                           >
-                            <MapIcon size={14} />
+                            <MapIcon size={14} className="flex-shrink-0" />
                             <span>Sơ đồ sân</span>
                           </Button>
                           <Button
                             variant="outline-primary"
                             size="sm"
                             onClick={() => handleOpenEdit(facility)}
-                            className="d-inline-flex align-items-center gap-1"
+                            className="d-inline-flex align-items-center gap-1 text-nowrap"
                           >
-                            <Pencil size={14} />
+                            <Pencil size={14} className="flex-shrink-0" />
                             <span>Sửa</span>
                           </Button>
                           <Button
                             variant="outline-danger"
                             size="sm"
                             onClick={() => setDeleteTarget(facility)}
-                            className="d-inline-flex align-items-center gap-1"
+                            disabled={facility.status === FACILITY_STATUS.INACTIVE}
+                            className="d-inline-flex align-items-center gap-1 text-nowrap"
+                            title={
+                              facility.status === FACILITY_STATUS.INACTIVE
+                                ? 'Cơ sở đã ngừng hoạt động'
+                                : 'Ngừng hoạt động cơ sở'
+                            }
                           >
-                            <Trash2 size={14} />
-                            <span>Xóa</span>
+                            <Trash2 size={14} className="flex-shrink-0" />
+                            <span>Ngừng HĐ</span>
                           </Button>
                         </div>
                       </td>
@@ -290,13 +291,13 @@ export function OwnerFacilities() {
 
       <ConfirmModal
         show={Boolean(deleteTarget)}
-        title="Xác nhận xóa cơ sở"
+        title="Xác nhận ngừng hoạt động cơ sở"
         message={
           deleteTarget
-            ? `Bạn có chắc chắn muốn xóa cơ sở "${deleteTarget.name}"? Thao tác này không thể hoàn tác.`
+            ? `Bạn có chắc chắn muốn chuyển cơ sở "${deleteTarget.name}" sang trạng thái Ngừng hoạt động?`
             : ''
         }
-        confirmLabel="Xóa cơ sở"
+        confirmLabel="Ngừng hoạt động"
         confirmVariant="danger"
         loading={deleting}
         onConfirm={handleConfirmDelete}
@@ -305,8 +306,8 @@ export function OwnerFacilities() {
         }}
       >
         <p className="small text-muted mb-0">
-          Lưu ý: Cơ sở vẫn còn sân trực thuộc hoặc đã có lịch sử đặt sân sẽ không thể xóa. Trong
-          trường hợp đó, bạn hãy chuyển cơ sở sang trạng thái <strong>Ngừng hoạt động</strong>.
+          Cơ sở sẽ bị ẩn khỏi trang tìm kiếm công khai và không nhận đặt mới. Bạn có thể kích hoạt
+          lại bất cứ lúc nào trong phần <strong>Sửa</strong>.
         </p>
       </ConfirmModal>
     </Container>

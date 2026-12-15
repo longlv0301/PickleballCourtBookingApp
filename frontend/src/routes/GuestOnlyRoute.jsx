@@ -24,7 +24,13 @@ export function GuestOnlyRoute({ children = null }) {
         : undefined
       return <Navigate to={from} replace state={nextState} />
     }
-    if (from && typeof from === 'object' && from.pathname && from.pathname !== '/login') {
+    if (
+      from &&
+      typeof from === 'object' &&
+      from.pathname &&
+      from.pathname !== '/login' &&
+      from.pathname !== '/register'
+    ) {
       const to = `${from.pathname}${from.search || ''}${from.hash || ''}`
       const nextState = location.state?.bookingDraft
         ? { ...(from.state || {}), bookingDraft: location.state.bookingDraft }

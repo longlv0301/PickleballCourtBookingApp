@@ -29,7 +29,7 @@ function getNavItemsByRole(isAuthenticated, role) {
       { to: '/owner/facilities', label: 'Cơ sở', icon: Building2 },
       { to: '/owner/courts', label: 'Sân', icon: MapPin },
       { to: '/owner/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { to: '/my-bookings', label: 'Lịch sử đặt sân của tôi', icon: CalendarCheck },
+      { to: '/my-bookings', label: 'Lịch sử đặt', icon: CalendarCheck },
       { to: '/profile', label: 'Hồ sơ', icon: User },
     ]
   }
@@ -68,7 +68,7 @@ export function Navbar() {
   return (
     <BsNavbar
       bg="white"
-      expand="lg"
+      expand="xl"
       sticky="top"
       expanded={expanded}
       onToggle={(nextExpanded) => setExpanded(nextExpanded)}
@@ -79,9 +79,9 @@ export function Navbar() {
           as={Link}
           to={brandTarget}
           onClick={closeMenu}
-          className="d-inline-flex align-items-center gap-2 fw-bold text-primary"
+          className="d-inline-flex align-items-center gap-2 fw-bold text-primary text-nowrap"
         >
-          <span className="d-inline-flex align-items-center justify-content-center rounded-2 bg-primary text-white p-1">
+          <span className="d-inline-flex align-items-center justify-content-center rounded-2 bg-primary text-white p-1 flex-shrink-0">
             <CalendarCheck size={20} strokeWidth={2} />
           </span>
           <span>Pickleball Booking</span>
@@ -90,7 +90,7 @@ export function Navbar() {
         <BsNavbar.Toggle aria-controls="main-navbar-nav" aria-label="Mở menu điều hướng" />
 
         <BsNavbar.Collapse id="main-navbar-nav">
-          <Nav className="me-auto my-2 my-lg-0 gap-lg-1">
+          <Nav className="me-auto my-2 my-xl-0 gap-1">
             {navItems.map((item) => {
               const Icon = item.icon
               return (
@@ -100,9 +100,9 @@ export function Navbar() {
                   to={item.to}
                   end={Boolean(item.end)}
                   onClick={closeMenu}
-                  className="app-nav-link d-inline-flex align-items-center gap-2 px-2 py-2 rounded-2"
+                  className="app-nav-link d-inline-flex align-items-center gap-2 px-2 py-2 rounded-2 text-nowrap"
                 >
-                  <Icon size={16} />
+                  <Icon size={16} className="flex-shrink-0" />
                   <span>{item.label}</span>
                 </Nav.Link>
               )
@@ -110,14 +110,14 @@ export function Navbar() {
           </Nav>
 
           {!isAuthenticated ? (
-            <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 pt-2 pt-lg-0 border-top border-lg-0">
+            <div className="d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center gap-2 pt-2 pt-xl-0 border-top border-xl-0 flex-shrink-0">
               <Button
                 as={NavLink}
                 to="/login"
                 variant="outline-primary"
                 size="sm"
                 onClick={closeMenu}
-                className="d-inline-flex align-items-center justify-content-center gap-1 px-3 py-2 py-lg-1"
+                className="d-inline-flex align-items-center justify-content-center gap-1 px-3 py-2 py-xl-1 text-nowrap"
               >
                 <LogIn size={16} />
                 <span>Đăng nhập</span>
@@ -128,20 +128,20 @@ export function Navbar() {
                 variant="primary"
                 size="sm"
                 onClick={closeMenu}
-                className="d-inline-flex align-items-center justify-content-center gap-1 px-3 py-2 py-lg-1"
+                className="d-inline-flex align-items-center justify-content-center gap-1 px-3 py-2 py-xl-1 text-nowrap"
               >
                 <UserPlus size={16} />
                 <span>Đăng ký</span>
               </Button>
             </div>
           ) : (
-            <div className="d-flex flex-column flex-lg-row align-items-start align-items-lg-center gap-2 pt-2 pt-lg-0 border-top border-lg-0">
-              <div className="d-flex align-items-center gap-2 me-lg-2">
-                <span className="fw-medium text-dark small text-truncate" style={{ maxWidth: 180 }}>
+            <div className="d-flex flex-column flex-xl-row align-items-start align-items-xl-center gap-2 pt-2 pt-xl-0 border-top border-xl-0 flex-shrink-0">
+              <div className="d-flex align-items-center gap-2 me-xl-2">
+                <span className="fw-medium text-dark small text-truncate" style={{ maxWidth: 160 }}>
                   {user?.fullName || user?.email}
                 </span>
                 {role && (
-                  <Badge bg="light" text="secondary" className="border fw-normal">
+                  <Badge bg="light" text="secondary" className="border fw-normal text-nowrap">
                     {ROLE_LABELS[role] || role}
                   </Badge>
                 )}
@@ -150,7 +150,7 @@ export function Navbar() {
                 variant="outline-danger"
                 size="sm"
                 onClick={handleLogout}
-                className="d-inline-flex align-items-center justify-content-center gap-1 px-3 py-1"
+                className="d-inline-flex align-items-center justify-content-center gap-1 px-3 py-1 text-nowrap"
               >
                 <LogOut size={15} />
                 <span>Đăng xuất</span>

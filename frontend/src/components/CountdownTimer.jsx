@@ -39,6 +39,7 @@ export function CountdownTimer({
   }, [onExpire])
 
   const remainingSeconds = getRemainingSeconds(expiresAt, nowMs)
+  const isExpired = remainingSeconds <= 0
 
   useEffect(() => {
     expiredNotifiedRef.current = false
@@ -47,7 +48,7 @@ export function CountdownTimer({
   useEffect(() => {
     if (!expiresAt) return undefined
 
-    if (remainingSeconds <= 0) {
+    if (isExpired) {
       if (!expiredNotifiedRef.current && typeof onExpireRef.current === 'function') {
         expiredNotifiedRef.current = true
         onExpireRef.current()
@@ -60,11 +61,10 @@ export function CountdownTimer({
     }, 1000)
 
     return () => clearInterval(intervalId)
-  }, [expiresAt, remainingSeconds])
+  }, [expiresAt, isExpired])
 
   if (!expiresAt) return null
 
-  const isExpired = remainingSeconds <= 0
   const isUrgent = !isExpired && remainingSeconds <= 120
   const formatted = isExpired ? expiredText : formatCountdown(remainingSeconds)
 

@@ -21,7 +21,7 @@ import LoyaltyPanel from '../components/LoyaltyPanel.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { useFetch } from '../hooks/useFetch.js'
-import { ROLE_LABELS, USER_STATUS } from '../utils/constants.js'
+import { ROLE_LABELS, ROLES, USER_STATUS } from '../utils/constants.js'
 import { getErrorMessage, mapApiErrorsToFormik } from '../utils/errorHelper.js'
 import { formatDate } from '../utils/formatDate.js'
 import { changePasswordSchema, profileSchema } from '../utils/validationSchemas.js'
@@ -147,7 +147,7 @@ export function Profile() {
         />
       )}
 
-      <LoyaltyPanel />
+      {profile?.role !== ROLES.ADMIN && <LoyaltyPanel />}
       <Row className="g-4">
         {/* Thông tin tài khoản (chỉ đọc) */}
         <Col lg={4}>

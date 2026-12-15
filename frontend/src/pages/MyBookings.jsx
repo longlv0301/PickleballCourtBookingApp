@@ -48,6 +48,7 @@ const STATUS_TABS = [
   { value: '', label: 'Tất cả' },
   { value: BOOKING_STATUS.PENDING, label: 'Chờ thanh toán' },
   { value: BOOKING_STATUS.APPROVED, label: 'Đã xác nhận' },
+  { value: BOOKING_STATUS.COMPLETED, label: 'Đã hoàn thành' },
   { value: BOOKING_STATUS.CANCELLED, label: 'Đã hủy' },
   { value: BOOKING_STATUS.EXPIRED, label: 'Hết hạn' },
 ]

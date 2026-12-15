@@ -16,8 +16,8 @@ const DEFAULT_SORT = 'name,asc'
 const SORT_OPTIONS = [
   { value: 'name,asc', label: 'Tên sân (A → Z)' },
   { value: 'name,desc', label: 'Tên sân (Z → A)' },
-  { value: 'price,asc', label: 'Giá tăng dần' },
-  { value: 'price,desc', label: 'Giá giảm dần' },
+  { value: 'pricePerHour,asc', label: 'Giá tăng dần' },
+  { value: 'pricePerHour,desc', label: 'Giá giảm dần' },
 ]
 
 const ALLOWED_SORT_VALUES = new Set(SORT_OPTIONS.map((opt) => opt.value))

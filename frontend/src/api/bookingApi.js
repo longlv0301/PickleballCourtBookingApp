@@ -1,7 +1,7 @@
 import axiosClient from './axiosClient.js'
 import { BOOKING_STATUS } from '../utils/constants.js'
 import { normalizePageResponse, paginateArray } from '../utils/errorHelper.js'
-import { formatTime, toApiDate } from '../utils/formatDate.js'
+import { formatTime, isBookingCompleted, toApiDate } from '../utils/formatDate.js'
 
 function toApiLocalTime(timeStr) {
   if (!timeStr) return timeStr
@@ -37,7 +37,9 @@ export function filterAndSortBookings(bookings, params = {}) {
 
   let list = Array.isArray(bookings) ? [...bookings] : []
 
-  if (status) {
+  if (status === BOOKING_STATUS.COMPLETED) {
+    list = list.filter((item) => isBookingCompleted(item))
+  } else if (status) {
     list = list.filter((item) => item.status === status)
   }
   if (fromDate) {

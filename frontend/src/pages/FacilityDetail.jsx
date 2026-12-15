@@ -197,7 +197,8 @@ export function FacilityDetail() {
                 <div className="d-flex align-items-center gap-2">
                   <Clock size={16} className="text-primary flex-shrink-0" />
                   <span>
-                    Giờ mở cửa: {formatHour(OPENING_HOUR)} – {formatHour(CLOSING_HOUR)} hằng ngày
+                    Giờ mở cửa: {facility?.openTime?.slice(0, 5) || formatHour(OPENING_HOUR)} –{' '}
+                    {facility?.closeTime?.slice(0, 5) || formatHour(CLOSING_HOUR)} hằng ngày
                   </span>
                 </div>
               </div>
