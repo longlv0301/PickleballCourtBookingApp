@@ -48,7 +48,7 @@ import {
   parseApiDate,
   toApiDate,
 } from '../utils/formatDate.js'
-import { bookingSchema } from '../utils/validationSchemas.js'
+import { createBookingSchema } from '../utils/validationSchemas.js'
 
 const SLOT_STATE = {
   AVAILABLE: 'AVAILABLE',
@@ -65,12 +65,34 @@ const parseHour = (timeStr) => {
   return match ? Number(match[1]) : null
 }
 
-const HOURS_LIST = Array.from(
-  { length: CLOSING_HOUR - OPENING_HOUR },
-  (_, index) => OPENING_HOUR + index,
-)
+function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return null
+  const match = String(timeStr).match(/^(\d{2}):(\d{2})/)
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
 
-function buildHourlySlots(bookingDate, availabilitySlots = [], now = new Date()) {
+function resolveFacilityHours(facility) {
+  const openMins = parseTimeToMinutes(facility?.openTime)
+  const closeMins = parseTimeToMinutes(facility?.closeTime)
+  const openHour = openMins !== null ? Math.ceil(openMins / 60) : OPENING_HOUR
+  const closeHour = closeMins !== null ? Math.floor(closeMins / 60) : CLOSING_HOUR
+  if (closeHour <= openHour) {
+    return { openHour: OPENING_HOUR, closeHour: CLOSING_HOUR }
+  }
+  return { openHour, closeHour }
+}
+
+function buildHourlySlots(
+  bookingDate,
+  availabilitySlots = [],
+  now = new Date(),
+  openHour = OPENING_HOUR,
+  closeHour = CLOSING_HOUR,
+) {
   const normalizedSlots = Array.isArray(availabilitySlots)
     ? availabilitySlots
         .map((slot) => ({
@@ -81,7 +103,12 @@ function buildHourlySlots(bookingDate, availabilitySlots = [], now = new Date())
         .filter((slot) => slot.startHour !== null && slot.endHour !== null)
     : []
 
-  return HOURS_LIST.map((hour) => {
+  const hoursList = Array.from(
+    { length: Math.max(0, closeHour - openHour) },
+    (_, index) => openHour + index,
+  )
+
+  return hoursList.map((hour) => {
     const startTime = formatHour(hour)
     const endTime = formatHour(hour + 1)
 
@@ -131,6 +158,14 @@ export function BookingForm({ court, onCourtStatusChanged }) {
   const isCourtInactive = court?.status === COURT_STATUS.INACTIVE
   const isFacilityInactive = court?.facility?.status === FACILITY_STATUS.INACTIVE
   const isNotBookable = isMaintenance || isCourtInactive || isFacilityInactive
+  const { openHour, closeHour } = useMemo(
+    () => resolveFacilityHours(court?.facility),
+    [court?.facility],
+  )
+  const dynamicBookingSchema = useMemo(
+    () => createBookingSchema(openHour, closeHour),
+    [openHour, closeHour],
+  )
 
   const todayApiDate = getTodayApiDate()
   const minSelectableDate = useMemo(() => parseApiDate(todayApiDate), [todayApiDate])
@@ -184,7 +219,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
       note: restoredDraft?.note || '',
       voucherCode: '',
     },
-    validationSchema: bookingSchema,
+    validationSchema: dynamicBookingSchema,
     onSubmit: async (values, { setFieldError, setFieldValue, setFieldTouched }) => {
       setSubmitError('')
 
@@ -207,7 +242,13 @@ export function BookingForm({ court, onCourtStatusChanged }) {
       }
 
       if (startHour !== null && endHour !== null) {
-        const currentSlots = buildHourlySlots(values.bookingDate, availabilityData?.slots)
+        const currentSlots = buildHourlySlots(
+          values.bookingDate,
+          availabilityData?.slots,
+          new Date(),
+          openHour,
+          closeHour,
+        )
         const hasBlockedHour = currentSlots.some(
           (slot) =>
             slot.hour >= startHour &&
@@ -291,8 +332,8 @@ export function BookingForm({ court, onCourtStatusChanged }) {
   const availabilitySlots = availabilityData?.slots
 
   const hourlySlots = useMemo(
-    () => buildHourlySlots(selectedBookingDate, availabilitySlots, new Date(nowTimestamp)),
-    [availabilitySlots, selectedBookingDate, nowTimestamp],
+    () => buildHourlySlots(selectedBookingDate, availabilitySlots, new Date(nowTimestamp), openHour, closeHour),
+    [availabilitySlots, selectedBookingDate, nowTimestamp, openHour, closeHour],
   )
 
   const slotByHour = useMemo(() => {
@@ -316,7 +357,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
     const options = []
     for (let duration = MIN_BOOKING_HOURS; duration <= MAX_BOOKING_HOURS; duration += 1) {
       const candidateEndHour = selectedStartHour + duration
-      if (candidateEndHour > CLOSING_HOUR) break
+      if (candidateEndHour > closeHour) break
 
       const block = slotByHour.get(candidateEndHour - 1)
       if (!block || block.state !== SLOT_STATE.AVAILABLE) {
@@ -331,7 +372,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
     }
 
     return options
-  }, [selectedStartHour, slotByHour])
+  }, [selectedStartHour, slotByHour, closeHour])
 
   const selectedDuration =
     selectedStartHour !== null &&
@@ -351,7 +392,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
   )
   const availableVouchers = loyaltyData?.accountUserId === user?.id
     ? (loyaltyData?.vouchers || []).filter(voucher => voucher.status === 'AVAILABLE') : []
-  const { data: quoteData, loading: quoteLoading, error: quoteError } = useFetch(
+  const { data: quoteData, loading: quoteLoading, error: quoteError, refetch: refetchQuote } = useFetch(
     async ({ signal }) => ({ ...await getDiscountQuote({ courtId, bookingDate: selectedBookingDate,
       startTime: formik.values.startTime, endTime: formik.values.endTime,
       voucherCode: formik.values.voucherCode || null }, { signal }), selectionKey: quoteKey }),
@@ -386,7 +427,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
 
     const currentEndHour = parseHour(formik.values.endTime)
     let maxValidEnd = nextStartHour
-    for (let h = nextStartHour; h < Math.min(nextStartHour + MAX_BOOKING_HOURS, CLOSING_HOUR); h += 1) {
+    for (let h = nextStartHour; h < Math.min(nextStartHour + MAX_BOOKING_HOURS, closeHour); h += 1) {
       const block = slotByHour.get(h)
       if (!block || block.state !== SLOT_STATE.AVAILABLE) break
       maxValidEnd = h + 1
@@ -929,7 +970,19 @@ export function BookingForm({ court, onCourtStatusChanged }) {
         </div>
         {selectedDuration > 0 && <div className="border-top mt-2 pt-2"><BookingPriceBreakdown booking={displayedQuote} showTotal={false} /></div>}
         {isAuthenticated && selectedDuration > 0 && quoteLoading && <div className="small mt-2">Đang tính ưu đãi...</div>}
-        {isAuthenticated && selectedDuration > 0 && quoteError && <div className="small text-danger mt-2">{getErrorMessage(quoteError, 'Không tính được ưu đãi. Vui lòng chọn lại voucher hoặc khung giờ.')}</div>}
+        {isAuthenticated && selectedDuration > 0 && quoteError && (
+          <div className="small text-danger mt-2">
+            {getErrorMessage(quoteError, 'Không tính được ưu đãi. Vui lòng chọn lại voucher hoặc khung giờ.')}
+            <Button
+              variant="link"
+              size="sm"
+              className="p-0 ms-1 align-baseline"
+              onClick={refetchQuote}
+            >
+              Thử lại
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Lưu ý cho Guest */}

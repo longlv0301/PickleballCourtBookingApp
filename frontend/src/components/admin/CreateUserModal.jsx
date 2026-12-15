@@ -88,7 +88,11 @@ export function CreateUserModal({ show, onHide, onSuccess }) {
             handleBlur,
             handleSubmit: formikSubmit,
           }) => (
-            <Form noValidate onSubmit={formikSubmit}>
+            <Form
+              noValidate
+              onSubmit={formikSubmit}
+              className="d-flex flex-column flex-grow-1 overflow-hidden"
+            >
               <Modal.Body>
                 {submitError && (
                   <Alert
@@ -115,6 +119,7 @@ export function CreateUserModal({ show, onHide, onSuccess }) {
                     isInvalid={Boolean(touched.fullName && errors.fullName)}
                     disabled={submitting}
                     autoComplete="name"
+                    maxLength={100}
                   />
                   <Form.Control.Feedback type="invalid">{errors.fullName}</Form.Control.Feedback>
                 </Form.Group>
@@ -133,6 +138,7 @@ export function CreateUserModal({ show, onHide, onSuccess }) {
                     isInvalid={Boolean(touched.email && errors.email)}
                     disabled={submitting}
                     autoComplete="email"
+                    maxLength={150}
                   />
                   <Form.Control.Feedback type="invalid">{errors.email}</Form.Control.Feedback>
                 </Form.Group>
@@ -151,6 +157,7 @@ export function CreateUserModal({ show, onHide, onSuccess }) {
                         isInvalid={Boolean(touched.phone && errors.phone)}
                         disabled={submitting}
                         autoComplete="tel"
+                        maxLength={11}
                       />
                       <Form.Control.Feedback type="invalid">{errors.phone}</Form.Control.Feedback>
                     </Form.Group>
@@ -192,6 +199,7 @@ export function CreateUserModal({ show, onHide, onSuccess }) {
                       isInvalid={Boolean(touched.password && errors.password)}
                       disabled={submitting}
                       autoComplete="new-password"
+                      maxLength={100}
                     />
                     <Button
                       variant="outline-secondary"

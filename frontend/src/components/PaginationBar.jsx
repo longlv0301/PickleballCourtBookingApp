@@ -63,11 +63,14 @@ export function PaginationBar({
       <div className="text-muted small">{summaryText}</div>
 
       <Pagination className="mb-0 flex-wrap justify-content-center">
-        <Pagination.Prev
+        <Pagination.Item
           disabled={safePage === 0}
           onClick={() => handleSelect(safePage - 1)}
           aria-label="Trang trước"
-        />
+        >
+          <span aria-hidden="true">&lsaquo;</span>
+          <span className="visually-hidden">Trang trước</span>
+        </Pagination.Item>
 
         {items.map((item) => {
           if (typeof item === 'string') {
@@ -84,11 +87,14 @@ export function PaginationBar({
           )
         })}
 
-        <Pagination.Next
+        <Pagination.Item
           disabled={safePage >= totalPages - 1}
           onClick={() => handleSelect(safePage + 1)}
           aria-label="Trang sau"
-        />
+        >
+          <span aria-hidden="true">&rsaquo;</span>
+          <span className="visually-hidden">Trang sau</span>
+        </Pagination.Item>
       </Pagination>
     </div>
   )

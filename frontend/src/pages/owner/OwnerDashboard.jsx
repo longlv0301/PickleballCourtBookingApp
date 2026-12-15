@@ -171,8 +171,7 @@ export function OwnerDashboard() {
             <span>Thống kê chủ sân</span>
           </h1>
           <p className="text-muted mb-0">
-            Theo dõi lượt đặt sân và doanh thu từ các đơn đã xác nhận (<code>APPROVED</code>) theo
-            khoảng thời gian.
+            Theo dõi lượt đặt sân và doanh thu từ các đơn đã xác nhận theo khoảng thời gian.
           </p>
         </div>
       </div>

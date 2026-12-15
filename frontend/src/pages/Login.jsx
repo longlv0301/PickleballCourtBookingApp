@@ -21,7 +21,12 @@ function resolvePostLoginTarget(locationState, role) {
       }
     }
 
-    if (typeof from === 'object' && from.pathname && from.pathname !== '/login') {
+    if (
+      typeof from === 'object' &&
+      from.pathname &&
+      from.pathname !== '/login' &&
+      from.pathname !== '/register'
+    ) {
       const to = `${from.pathname}${from.search || ''}${from.hash || ''}`
       const state = locationState?.bookingDraft
         ? { ...(from.state || {}), bookingDraft: locationState.bookingDraft }
