@@ -155,10 +155,10 @@ export function AuthProvider({ children }) {
         clearSessionState()
       } else if (event.key === STORAGE_KEYS.ACCESS_TOKEN && event.newValue) {
         setToken(event.newValue)
-        const storedUser = getStoredUser()
+        const storedUser = readStoredUser()
         if (storedUser) setUser(storedUser)
       } else if (event.key === STORAGE_KEYS.USER) {
-        setUser(getStoredUser())
+        setUser(readStoredUser())
       }
     }
 
