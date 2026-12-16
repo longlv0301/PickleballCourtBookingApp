@@ -588,7 +588,7 @@ export function BookingForm({ court, onCourtStatusChanged }) {
               ) : (
                 <>
                   <CreditCard size={16} />
-                  <span>Thanh toán qua VNPAY</span>
+                  <span>Tiếp tục thanh toán</span>
                 </>
               )}
             </Button>

@@ -153,7 +153,7 @@ Các giá trị dưới đây là đề xuất, nhóm có thể điều chỉnh.
 * BR23: Kiểm tra trùng giờ bắt buộc chạy sau khi khóa pessimistic dòng court (hoặc dùng ràng buộc loại trừ trên PostgreSQL); phải có test hai request đồng thời, kỳ vọng một thành công, một trả 409. Thanh toán phải khóa dòng booking và kiểm tra status = PENDING và now < expires_at trong cùng transaction, để thanh toán và job hết hạn chạy đồng thời thì chỉ một bên thắng; cần test cho tình huống này.
 * BR24: Không xóa cơ sở hoặc sân đã có bất kỳ booking nào, kể cả CANCELLED, EXPIRED (trả 409, mã HAS_BOOKINGS). Không xóa cơ sở còn sân. Nếu muốn xóa mềm, có thể bổ sung trạng thái ARCHIVED cho cơ sở và sân (nhóm quyết định; mặc định là xóa thật có chặn).
 * BR25: Role và status của người dùng luôn được đọc từ database ở mỗi request, không tin claim trong token. Frontend gọi GET /users/me khi mở app để làm mới user và role.
-* BR26: Thanh toán booking qua cổng thanh toán thật (môi trường sandbox như VNPay / MoMo / SePay).
+* BR26: Thanh toán booking bằng chuyển khoản MB/VietQR, backend xác minh qua SePay API v2 Production trước khi tự xác nhận.
   * Endpoint tạo thanh toán trả về URL chuyển hướng sang cổng thanh toán với thời hạn khớp expires_at; số tiền thanh toán bằng đúng total_price của booking (BR9).
   * Khi cổng thanh toán gọi webhook/IPN xác nhận kết quả, backend bắt buộc xác thực chữ ký (signature/HMAC), kiểm tra số tiền, khóa dòng booking và kiểm tra status = PENDING, now < expires_at trong cùng transaction; nếu hợp lệ thì lưu mã giao dịch (payment_ref), paid_at và chuyển booking sang APPROVED.
   * Xử lý webhook phải idempotent: cổng thanh toán gửi lặp cùng mã giao dịch không tạo giao dịch thứ hai và không đổi kết quả.
@@ -346,7 +346,8 @@ Base path: /api. Mọi body đều là JSON. Endpoint cần đăng nhập yêu c
 | GET | /bookings/{id} | Chủ booking | Chi tiết một booking của mình | 200 |
 | POST | /bookings/{id}/pay | Chủ booking | Tạo URL thanh toán qua cổng thanh toán cho booking PENDING còn hạn | 200 |
 | PATCH | /bookings/{id}/cancel | Chủ booking | Hủy booking của mình khi còn PENDING (chưa hết hạn) | 200 |
-| POST | /payments/webhook | Public (xác thực chữ ký cổng thanh toán) | Nhận kết quả thanh toán (IPN/callback) từ cổng thanh toán, tự động chuyển APPROVED (hoặc GET tùy cổng thanh toán) | 200 |
+| GET | /payments/sepay/{reference} | Chủ booking (JWT) | Thông tin QR, người nhận, số tiền và trạng thái | 200 |
+| POST | /payments/sepay/{reference}/sync | Chủ booking (JWT) | Backend truy vấn SePay và đối chiếu tiền vào, không body | 200 |
 | GET | /owner/facilities | Owner | Cơ sở của mình | 200 |
 | GET | /owner/facilities/{id} | Owner (của mình) | Chi tiết một cơ sở của mình (kể cả INACTIVE) | 200 |
 | POST | /owner/facilities | Owner | Tạo cơ sở | 201 |
@@ -425,16 +426,20 @@ Quy ước tham số:
 { "id": 15, "courtId": 3, "courtName": "Sân C3", "bookingDate": "2026-12-05",  
   "startTime": "18:00", "endTime": "20:00", "totalPrice": 300000, "status": "PENDING",  
   "expiresAt": "2026-12-05T17:10:00+07:00" }  
-**POST /api/bookings/15/pay**
+**POST /api/v1/bookings/{id}/pay** (JWT chính chủ)
 
-// Response 200  
-{ "bookingId": 15, "paymentUrl": "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?...",  
-  "expiresAt": "2026-12-05T17:10:00+07:00" }  
-**POST /api/payments/webhook** (cổng thanh toán gọi về backend, xác thực chữ ký HMAC)
+Không nhận số tiền từ client. Response 200:
 
-// Request (cấu trúc cụ thể theo cổng thanh toán VNPay / MoMo / SePay)  
-{ "bookingId": 15, "paymentRef": "VNP20261205170230", "amount": 300000, "resultCode": "00", "signature": "<hmac>" }  
-// Response 200 (trả theo định dạng cổng thanh toán yêu cầu để ngừng retry)  
+```json
+{"paymentUrl":"http://localhost:5173/payment/bank/SP0123456789ABCDEF01234567","transactionRef":"SP0123456789ABCDEF01234567","expiresAt":"2026-12-18T10:10:00+07:00"}
+```
+
+**GET /api/v1/payments/sepay/{reference}**: JWT chính chủ, trả `bookingId`, `reference`, `amount`, `bank`, `accountNumber`, `accountName`, `qrUrl`, `expiresAt`, `bookingStatus`, `paymentStatus`, `reviewRequired`.
+
+**POST /api/v1/payments/sepay/{reference}/sync**: JWT chính chủ, không body; backend truy vấn SePay bằng token riêng, đối chiếu tiền vào và trả cùng DTO checkout. Không nhận callback/khẳng định đã trả tiền từ client. API token và lịch sử ngân hàng khác không gửi ra frontend.
+
+Job kiểm tra nền mỗi 15 giây; chỉ APPROVED khi khớp tài khoản, số tiền, mã SP và thời hạn. Giao dịch cần đối soát không tự chiếm lại sân. Chi tiết ở `backend/PAYMENTS.md`.
+
 **GET /api/bookings/me** (một phần tử trong content)
 
 { "id": 15, "courtName": "Sân C3", "facilityName": "Pickle Hub 1", "address": "12 Lê Lợi",  
@@ -542,7 +547,7 @@ Frontend dựa vào code để quyết định: ACCOUNT\_LOCKED thì đăng xu�
 * Mật khẩu hash bằng BCrypt; hash không bao giờ được trả về trong bất kỳ response nào.  
 * Xác thực stateless bằng JWT; secret và thời gian hết hạn cấu hình qua biến môi trường.  
 * JWT filter kiểm tra token ở mọi request, nạp user từ database (role và status luôn lấy từ DB, không tin claim trong token) và từ chối nếu tài khoản LOCKED (khóa có hiệu lực ngay, không đợi token hết hạn).  
-* Phân quyền theo URL trong SecurityConfig: GET công khai cho /api/courts/**, /api/facilities/**, /api/court-types; /api/payments/webhook công khai về mặt JWT nhưng bắt buộc xác thực chữ ký cổng thanh toán; /api/bookings/\*\* và /api/users/me cho người đã đăng nhập; /api/owner/\*\* chỉ role OWNER; /api/admin/\*\* chỉ role ADMIN.  
+* Phân quyền: GET danh mục sân/cơ sở công khai; /api/v1/payments/sepay/** và booking yêu cầu JWT. Service kiểm tra chính chủ và tài khoản ACTIVE trước khi xem checkout hoặc truy vấn tiền vào. Endpoint quản trị và chủ sân giữ kiểm tra role/ownership tương ứng.
 * Kiểm tra quyền sở hữu ở tầng service (lớp bảo vệ quan trọng nhất): Owner chỉ thao tác được trên cơ sở, sân và xem booking nếu facility.owner.id trùng user hiện tại, sai thì trả 403\. Mã Owner luôn lấy từ SecurityContext, không lấy từ request. Người chơi chỉ xem, thanh toán và hủy (khi còn PENDING) được booking của chính mình.  
 * Hệ thống chỉ có Admin từ seed; Admin không thể khóa hoặc đổi role của chính mình.  
 * CORS chỉ cho phép origin của frontend (http\://localhost:5173 khi phát triển, URL đã deploy khi chạy thật) và cho phép header Authorization.  
@@ -648,7 +653,7 @@ Giao diện dùng tiếng Việt; ngày hiển thị dd/MM/yyyy, tiền dạng 1
 
 com.example.pickleball  
   controller/   REST endpoints (AuthController, CourtController, BookingController, PaymentController, OwnerFacilityController, OwnerCourtController, OwnerBookingController, AdminUserController, ...)  
-  service/      business logic (BookingService: kiểm tra trùng giờ, tính tiền, quy tắc trạng thái; PaymentService: tạo URL thanh toán, xác thực chữ ký webhook; OwnershipService: kiểm tra quyền sở hữu)  
+  service/      business logic (BookingService: kiểm tra trùng giờ, tính tiền, quy tắc trạng thái; PaymentService: tạo URL thanh toán, đối chiếu giao dịch SePay API; OwnershipService: kiểm tra quyền sở hữu)
   repository/   Spring Data JPA interfaces  
   entity/       User, Facility, CourtType, Court, Booking, enums (Role, UserStatus, FacilityStatus, CourtStatus, BookingStatus)  
   dto/          request và response objects (không trả entity trực tiếp)  
@@ -665,8 +670,8 @@ com.example.pickleball
 | DB\_URL, DB\_USERNAME, DB\_PASSWORD | Kết nối database |
 | JWT\_SECRET, JWT\_EXPIRATION\_MS | Ký token và thời hạn (mặc định 24 giờ) |
 | CORS\_ALLOWED\_ORIGIN | Origin của frontend |
-| PAYMENT\_GATEWAY\_URL, PAYMENT\_MERCHANT\_ID, PAYMENT\_SECRET\_KEY | Cấu hình kết nối và ký/xác thực chữ ký cổng thanh toán (sandbox) |
-| PAYMENT\_RETURN\_URL, PAYMENT\_WEBHOOK\_URL | URL frontend nhận redirect sau thanh toán và URL backend nhận webhook/IPN |
+| SEPAY_ENABLED, SEPAY_API_TOKEN, SEPAY_BANK_ACCOUNT_ID | Bật tích hợp, token Production và ID tài khoản ngân hàng SePay |
+| SEPAY_ACCOUNT_NUMBER, SEPAY_ACCOUNT_NAME, SEPAY_CHECKOUT_URL | Người nhận MB đã xác minh và URL https://<frontend>/payment/bank |
 | VITE\_API\_URL (frontend) | Base URL của backend |
 
 ### **10.3 Phát hiện trùng giờ**
@@ -729,8 +734,8 @@ Một job định kỳ trong package scheduler (ví dụ 30 giây đến 1 phút
 3. Người chơi chọn giờ bắt đầu, giờ kết thúc và gửi. Frontend validate dữ liệu.
 4. POST /bookings: backend validate, kiểm tra sân và cơ sở đều ACTIVE, Owner không đặt sân của cơ sở mình, giới hạn booking PENDING của User (BR21), giờ mở cửa, thời lượng; sau đó khóa dòng court và kiểm tra trùng giờ (BR5, BR23).
 5. Nếu trùng, trả 409. Nếu không, tính tổng tiền, lưu booking trạng thái PENDING kèm `expires_at = min(now + 10 phút, thời điểm bắt đầu booking)` và trả 201 (kèm `expiresAt`). Khung giờ được giữ chỗ cho User trong thời gian này.
-6. Frontend hiển thị thông báo thanh toán kèm đồng hồ đếm ngược. Người chơi bấm Thanh toán → gọi `POST /bookings/{id}/pay`. Backend kiểm tra booking thuộc về User, `status = PENDING` và `now < expires_at` (nếu hết hạn trả 409, mã `BOOKING_EXPIRED`), sau đó tạo và trả về `paymentUrl` của cổng thanh toán (sandbox).
-7. Người chơi thực hiện thanh toán trên trang cổng thanh toán. Cổng thanh toán gọi webhook `POST /payments/webhook` về backend: backend xác thực chữ ký, kiểm tra số tiền khớp `total_price`, khóa dòng booking, kiểm tra `status = PENDING` và `now < expires_at`, rồi lưu `payment_ref`, `paid_at` (idempotent theo BR26) và chuyển booking sang `APPROVED`. Trình duyệt người chơi được redirect về `/payment/result` để xem kết quả.
+6. Frontend hiển thị thông báo thanh toán kèm đồng hồ đếm ngược. Người chơi bấm Thanh toán → gọi `POST /bookings/{id}/pay`. Backend kiểm tra booking thuộc về User, `status = PENDING` và `now < expires_at` (nếu hết hạn trả 409, mã `BOOKING_EXPIRED`), sau đó tạo và trả về `paymentUrl` của checkout MB/SePay.
+7. Người chơi quét VietQR MB và tự xác nhận chuyển đúng tiền, giữ nguyên nội dung SP. Backend truy vấn SePay API v2 Production mỗi 15 giây, đối chiếu tài khoản nhận, tiền vào, mã SP và thời hạn, khóa booking rồi lưu payment_ref, paid_at và APPROVED. UI chuyển tới /payment/result?bookingId=... khi backend xác nhận. Không có endpoint callback công khai hoặc xác nhận theo lời khai khách.
 8. Nếu người chơi muốn hủy khi booking còn `PENDING` và chưa hết hạn, có thể gọi `PATCH /bookings/{id}/cancel` để chuyển sang `CANCELLED` và giải phóng khung giờ ngay (BR7). Nếu quá hạn mà chưa thanh toán, job định kỳ chuyển booking sang `EXPIRED` và giải phóng khung giờ (BR17); khung giờ có thể được đặt lại ngay.
 9. Owner của cơ sở chứa sân đó thấy booking trong `/owner/bookings` (mọi trạng thái, chỉ để xem). Owner không duyệt, từ chối hay hủy booking. Owner khác không thấy booking này.
 10. Người chơi thấy trạng thái mới trong My Bookings. Booking `PENDING` còn hạn hiển thị thời gian còn lại, nút thanh toán và nút hủy; booking `APPROVED` không thể hủy bởi User hay Owner.
@@ -767,7 +772,7 @@ Một job định kỳ trong package scheduler (ví dụ 30 giây đến 1 phút
 | bookingDate | bắt buộc, không ở quá khứ | @NotNull, @FutureOrPresent |
 | startTime / endTime | bắt buộc, kết thúc sau bắt đầu, trong giờ mở cửa, tròn giờ, thời lượng 1 đến 3 giờ | @NotNull \+ quy tắc ở service BR-1 đến BR-4 |
 | note (booking) | tối đa 255 | @Size(max \= 255\) |
-| payment webhook | — | kiểm tra chữ ký HMAC/signature hợp lệ, payment\_ref, số tiền khớp total\_price, xử lý idempotent |
+| đồng bộ SePay | JWT chính chủ | API token chỉ backend, khớp tài khoản nhận/mã SP/số tiền/thời hạn, chứng từ duy nhất và xử lý idempotent |
 | page, size, sort, fromDate, toDate | size tối đa 50; fromDate không sau toDate | page bắt đầu từ 0, size tối đa 50, sort chỉ nhận trường cho phép (price, name, bookingDate), fromDate không sau toDate, khoảng tối đa 366 ngày, định dạng yyyy-MM-dd |
 
 Validation ở backend là nguồn đúng cuối cùng; validation ở frontend chỉ để phản hồi nhanh.
@@ -779,7 +784,7 @@ Validation ở backend là nguồn đúng cuối cùng; validation ở frontend 
 | Thành viên | Phần việc | Công việc chính |
 | :---- | :---- | :---- |
 | Backend A | Auth, user, bảo mật, Admin | Entity user, đăng ký/đăng nhập, BCrypt, JWT filter có kiểm tra status (role và status đọc từ DB mỗi request), SecurityConfig theo 3 role, đổi mật khẩu, API quản lý tài khoản của Admin (danh sách, tạo Owner, đổi role, khóa/mở khóa), global exception handler (có trường code), seed users |
-| Backend B | Cơ sở, sân, booking, thanh toán, Owner | Entity facility/court/booking, court types (seed), API công khai (danh sách, chi tiết, lịch trống), API đặt, thanh toán (tích hợp cổng thanh toán sandbox \+ webhook xác thực chữ ký, idempotent) và hủy khi PENDING của User, API /owner/\* (cơ sở, sân, xem danh sách và lịch sử booking), kiểm tra trùng giờ (có khóa pessimistic và test đồng thời), job hết hạn PENDING (10 phút), kiểm tra quyền sở hữu, seed cơ sở/sân/booking theo ngày tương đối. Thêm GET /bookings/{id}, GET /owner/courts/{id}/bookings, tham số fromDate/toDate/sort; kiểm tra quyền sở hữu sân bằng getCourtOfOwner; test Owner A xem lịch sử sân của Owner B (kỳ vọng 403\) |
+| Backend B | Cơ sở, sân, booking, thanh toán, Owner | Entity facility/court/booking, court types (seed), API công khai (danh sách, chi tiết, lịch trống), API đặt, thanh toán (tích hợp chuyển khoản MB qua SePay Production \+ SePay API v2, đối chiếu tiền vào và idempotent) và hủy khi PENDING của User, API /owner/\* (cơ sở, sân, xem danh sách và lịch sử booking), kiểm tra trùng giờ (có khóa pessimistic và test đồng thời), job hết hạn PENDING (10 phút), kiểm tra quyền sở hữu, seed cơ sở/sân/booking theo ngày tương đối. Thêm GET /bookings/{id}, GET /owner/courts/{id}/bookings, tham số fromDate/toDate/sort; kiểm tra quyền sở hữu sân bằng getCourtOfOwner; test Owner A xem lịch sử sân của Owner B (kỳ vọng 403\) |
 | Frontend | Ứng dụng React | Tầng API, auth context và route guard theo role (USER, OWNER, ADMIN và Guest), trang công khai, trang User (đồng hồ đếm ngược 10 phút, chuyển hướng cổng thanh toán, trang /payment/result, hủy khi PENDING), nhóm trang Owner (chỉ xem booking), trang quản lý tài khoản của Admin, form và validation, trạng thái UX, responsive, README frontend. Thêm getMyBookings (có fromDate, toDate), getBookingById và getCourtBookings vào bookingApi/ownerApi; làm trang /owner/courts/:id/bookings và bộ lọc ngày ở /my-bookings |
 
 ### **13.2 Thỏa thuận làm việc**
@@ -794,7 +799,7 @@ Validation ở backend là nguồn đúng cuối cùng; validation ở frontend 
 * Branch: main (ổn định), develop (tích hợp) và các feature branch như feature/auth-backend, feature/admin-users, feature/facility-court, feature/booking, feature/owner-api, feature/fe-auth, feature/fe-owner.  
 * Mỗi thành viên commit đều đặn lên các feature branch của mình; không dồn push một lần vào cuối.  
 * Merge qua pull request với ít nhất một người trong nhóm review.  
-* Commit message: feat: add payment webhook verification and auto-approve booking, fix: handle 401 in axios interceptor.  
+* Commit message: feat: add SePay receipt verification and auto-approve booking, fix: handle 401 in axios interceptor.
 * Tên repository, branch và commit không chứa từ khóa liên quan đến công ty; coi đây là project nhóm độc lập.
 
 ## **14\. Tiến độ đề xuất**
@@ -804,7 +809,7 @@ Validation ở backend là nguồn đúng cuối cùng; validation ở frontend 
 | 0\. Khởi tạo | Chốt phạm vi, ERD 5 bảng, API contract, wireframe, repo, kế hoạch seed data | Contract \+ ERD \+ project rỗng chạy được | 2–3 ngày | Cả nhóm |
 | 1\. Auth | Đăng ký, đăng nhập, JWT, route guard theo role, navbar theo role | Đăng nhập chạy end-to-end, 3 role phân biệt được | 1 tuần | Backend A, Frontend |
 | 2\. Cơ sở và sân | Facility và court CRUD (Owner), danh sách công khai, search/filter/sort, chi tiết; test quyền sở hữu cơ sở và sân | Owner quản lý được sân; Guest xem được | 1 tuần | Backend B, Frontend |
-| 3\. Booking & Thanh toán | Lịch trống, form đặt, kiểm tra trùng giờ (có khóa và test đồng thời), tích hợp cổng thanh toán sandbox \+ webhook tự động xác nhận, hủy khi PENDING, My Bookings, job hết hạn 10 phút | Người chơi đặt, thanh toán tự động xác nhận và hủy được khi PENDING | 1 tuần | Backend B, Frontend |
+| 3\. Booking & Thanh toán | Lịch trống, form đặt, kiểm tra trùng giờ (có khóa và test đồng thời), tích hợp chuyển khoản MB qua SePay Production \+ SePay API tự động xác nhận, hủy khi PENDING, My Bookings, job hết hạn 10 phút | Người chơi đặt, thanh toán tự động xác nhận và hủy được khi PENDING | 1 tuần | Backend B, Frontend |
 | 4\. Owner & Admin | Trang danh sách & lịch sử booking của Owner (chỉ xem), Owner guard, trang quản lý tài khoản của Admin; test quyền sở hữu booking | Hoàn thiện luồng Owner và Admin | 1 tuần | Backend A, Backend B, Frontend |
 | 5\. Hoàn thiện | Validation, trạng thái UX, responsive, chạy lại toàn bộ bộ test, sửa lỗi, README, xuất ERD, tập demo | Bản gần hoàn chỉnh | 1 tuần | Cả nhóm |
 | 6\. Điểm cộng | Tính năng AI và deploy, chỉ khi phần lõi đã ổn định | Tùy chọn | Tùy thời gian còn lại | Cả nhóm |
@@ -821,7 +826,7 @@ Nếu thiếu thời gian, ưu tiên luồng User đặt sân → thanh toán t�
 * ☐ .env.example cho backend và frontend (không chứa secret thật)  
 * ☐ Seed data (script SQL hoặc loader khi khởi động) gồm Admin, 2 Owner, 2 User, cơ sở, sân và booking mẫu, phản ánh các ca biên (sân MAINTENANCE, cơ sở INACTIVE, đủ các trạng thái booking, booking đã qua ngày)  
 * ☐ Swagger UI hoặc Postman collection mô tả đầy đủ API  
-* ☐ Bộ test tự động (trùng giờ, đồng thời, quyền sở hữu, tài khoản bị khóa, thanh toán/webhook & race condition, hủy booking PENDING, job hết hạn 10 phút) chạy qua  
+* ☐ Bộ test tự động (trùng giờ, đồng thời, quyền sở hữu, tài khoản bị khóa, thanh toán SePay & race condition, hủy booking PENDING, job hết hạn 10 phút) chạy qua
 * ☐ Frontend → backend → database chạy end-to-end  
 * ☐ Authentication và CRUD chính hoạt động  
 * ☐ Có validation, xử lý lỗi và phân quyền cho 3 role (USER, OWNER, ADMIN) và Guest  
@@ -860,7 +865,7 @@ Nếu thiếu thời gian, ưu tiên luồng User đặt sân → thanh toán t�
 
 1. Với vai trò Guest: xem sân, tìm kiếm, lọc theo loại và quận, sort theo giá, mở chi tiết một sân.  
 2. Đăng ký tài khoản mới và đăng nhập (role USER).  
-3. Đặt một sân (nhận đồng hồ đếm ngược 10 phút), thử đặt khung giờ trùng để minh họa xử lý xung đột (409), sau đó thanh toán qua cổng thanh toán sandbox để hệ thống tự động chuyển sang APPROVED.  
+3. Đặt một sân (nhận đồng hồ đếm ngược 10 phút), thử đặt khung giờ trùng để minh họa xử lý xung đột (409), sau đó thanh toán qua chuyển khoản MB qua SePay Production để hệ thống tự động chuyển sang APPROVED.
 4. Đăng nhập Admin: tạo tài khoản Owner mới (chỉ để chứng minh Admin tạo được tài khoản), thử khóa rồi mở khóa một tài khoản, chứng minh tài khoản bị khóa không đăng nhập được.  
 5. Đăng nhập Owner có sẵn trong seed, là chủ cơ sở chứa sân đã đặt ở bước 3: mở `/owner/bookings` để thấy booking vừa được hệ thống tự động xác nhận (chỉ xem); tạo cơ sở mới và thêm sân.  
 6. Quay lại User: My Bookings hiển thị booking đã APPROVED (không có nút hủy); đặt thêm một booking khác rồi tự hủy khi còn PENDING (chứng minh giải phóng khung giờ ngay); xem lịch sử và lọc theo khoảng ngày.  

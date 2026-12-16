@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Alert, Button, Card, Container, Spinner } from 'react-bootstrap'
 import {
   AlertCircle,
@@ -28,26 +28,12 @@ import { extractApiError, getErrorMessage } from '../utils/errorHelper.js'
 import { formatCurrency } from '../utils/formatCurrency.js'
 import { formatDate, formatDateTime, formatTimeRange } from '../utils/formatDate.js'
 
-const MAX_WEBHOOK_RETRIES = 10
-const WEBHOOK_RETRY_DELAY_MS = 2000
-
 export function PaymentResult() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [retryCount, setRetryCount] = useState(0)
   const [retryingPay, setRetryingPay] = useState(false)
 
-  // VNPAY transaction references are mapped to booking IDs by the backend return endpoint.
-  const bookingId = searchParams.get('bookingId') || searchParams.get('orderId') || ''
-  const returnError = searchParams.get('error')
-
-  const gatewayCode =
-    searchParams.get('resultCode') ?? searchParams.get('vnp_ResponseCode') ?? ''
-
-  const gatewayReportedSuccess =
-    gatewayCode === '00' ||
-    gatewayCode === '0' ||
-    String(searchParams.get('status') || '').toUpperCase() === 'SUCCESS'
+  const bookingId = searchParams.get('bookingId') || ''
 
   const {
     data: booking,
@@ -59,26 +45,6 @@ export function PaymentResult() {
     [bookingId],
     { enabled: Boolean(bookingId) },
   )
-
-  const shouldPollWebhook =
-    Boolean(bookingId) &&
-    !loading &&
-    !error &&
-    gatewayReportedSuccess &&
-    booking?.status === BOOKING_STATUS.PENDING &&
-    retryCount < MAX_WEBHOOK_RETRIES
-
-  // Chỉ dùng trạng thái booking từ backend để kết luận thanh toán thành công.
-  useEffect(() => {
-    if (!shouldPollWebhook) return undefined
-
-    const timerId = setTimeout(() => {
-      setRetryCount((prev) => prev + 1)
-      refetch()
-    }, WEBHOOK_RETRY_DELAY_MS)
-
-    return () => clearTimeout(timerId)
-  }, [shouldPollWebhook, refetch])
 
   const handleRetryPayment = async () => {
     if (!booking?.id || retryingPay) return
@@ -113,10 +79,8 @@ export function PaymentResult() {
           <Card.Body className="py-5">
             <EmptyState
               icon={SearchX}
-              title={returnError ? 'Không xác thực được kết quả thanh toán' : 'Không tìm thấy thông tin giao dịch'}
-              description={returnError
-                ? 'Kết quả chuyển về không hợp lệ. Vui lòng kiểm tra trạng thái đơn trong lịch sử đặt sân; không thanh toán lại nếu tài khoản đã bị trừ tiền.'
-                : 'Đường dẫn kết quả thanh toán thiếu mã đơn đặt sân. Vui lòng kiểm tra trạng thái đơn trong lịch sử đặt sân của bạn.'}
+              title="Không tìm thấy thông tin giao dịch"
+              description="Đường dẫn kết quả thanh toán thiếu mã đơn đặt sân. Vui lòng kiểm tra trạng thái đơn trong lịch sử đặt sân của bạn."
               actionLabel="Xem lịch sử đặt sân"
               onAction={() => navigate('/my-bookings')}
             />
@@ -126,16 +90,14 @@ export function PaymentResult() {
     )
   }
 
-  if (loading || shouldPollWebhook) {
+  if (loading && !booking) {
     return (
       <Container className="py-5">
         <Card className="border-0 shadow-sm mx-auto" style={{ maxWidth: 620 }}>
           <Card.Body className="py-5 text-center">
             <Loading
               text={
-                shouldPollWebhook
-                  ? `Đang đồng bộ kết quả thanh toán với hệ thống (${retryCount + 1}/${MAX_WEBHOOK_RETRIES})...`
-                  : 'Đang kiểm tra trạng thái đơn đặt sân...'
+                'Đang kiểm tra trạng thái đơn đặt sân...'
               }
             />
           </Card.Body>
@@ -210,14 +172,10 @@ export function PaymentResult() {
                   <AlertCircle size={42} />
                 </div>
                 <h1 className="h4 fw-bold text-dark mb-2">
-                  {gatewayReportedSuccess
-                    ? 'Đang chờ xác nhận từ cổng thanh toán'
-                    : 'Thanh toán chưa hoàn tất'}
+                  Đang chờ xác nhận chuyển khoản
                 </h1>
                 <p className="text-secondary small mb-0">
-                  {gatewayReportedSuccess
-                    ? 'Hệ thống chưa nhận được xác nhận cuối cùng từ cổng thanh toán. Bạn có thể bấm kiểm tra lại sau vài giây.'
-                    : 'Giao dịch đã bị hủy hoặc chưa thành công trên cổng thanh toán. Đơn của bạn vẫn được giữ chỗ cho đến khi hết hạn.'}
+                  SePay chưa ghi nhận chuyển khoản hợp lệ cho đơn này. Nếu đã chuyển tiền, không chuyển thêm; kiểm tra lại trạng thái hoặc liên hệ hỗ trợ.
                 </p>
               </>
             ) : (
@@ -338,7 +296,7 @@ export function PaymentResult() {
                 ) : (
                   <>
                     <CreditCard size={16} />
-                    <span>Thử thanh toán lại</span>
+                    <span>Xem thông tin chuyển khoản</span>
                   </>
                 )}
               </Button>

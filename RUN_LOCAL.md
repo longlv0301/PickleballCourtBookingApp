@@ -1,8 +1,10 @@
 # Chạy local và demo HTTPS bằng Cloudflare
 
-Hướng dẫn cho máy Windows đang dùng dự án tại `D:\PickleballCourtBookingApp`. Các cấu hình DB/Gemini/VNPAY thật nằm trong `backend/.env`, không đưa lên Git. Không chép đè file `.env` hiện có bằng file mẫu.
+**Nhận tiền thật qua MB:** xem [backend/SEPAY.md](backend/SEPAY.md). Phương án SePay API v2 không cần tunnel callback; cần tài khoản SePay đã liên kết MB và cấu hình backend bằng [Configure-SePay.ps1](backend/scripts/Configure-SePay.ps1).
 
-**VNPAY vẫn đang chờ hỗ trợ kỹ thuật kiểm tra IPN.** Chat Gemini đã chạy và kiểm thử thực tế; việc mở tunnel không tự giải quyết cấu hình merchant bên VNPAY. Xem [PROJECT_STATUS.md](PROJECT_STATUS.md), [thanh toán](backend/PAYMENTS.md) và [AI chat](backend/AI_CHAT.md).
+Hướng dẫn cho máy Windows đang dùng dự án tại `D:\PickleballCourtBookingApp`. Các cấu hình DB/Gemini/SePay thật nằm trong `backend/.env`, không đưa lên Git. Không chép đè file `.env` hiện có bằng file mẫu.
+
+Thanh toán MB qua SePay đã kiểm thử tiền thật thành công. Xem [hướng dẫn thanh toán](backend/PAYMENTS.md) và [báo cáo E2E](docs/SEPAY_E2E_2026-12-17.md).
 
 ## 1. Chạy trên máy hiện tại
 
@@ -73,106 +75,33 @@ Backend trả danh sách sân JSON là đã kết nối được. Mở thẳng `
 
 Chat có tối đa 5 yêu cầu/tài khoản/phút; quota Google có thể giới hạn thêm. Hội thoại giữ trong RAM của phiên trang và xóa khi reload/đăng xuất/đổi tài khoản.
 
-## 2. HTTPS cho backend và IPN — frontend vẫn mở local
+## 2. Bật thanh toán MB qua SePay
 
-Giữ Terminal 1/2 đang chạy. Trong Terminal 3:
-
-```powershell
-cloudflared tunnel --url http://127.0.0.1:8080
-```
-
-cloudflared in một URL như `https://backend-demo.trycloudflare.com`. Đây chỉ là ví dụ: lấy **URL thật vừa in trên terminal**, không dùng hostname cũ trong lịch sử chat.
-
-Trong `backend/.env`, sửa riêng các dòng URL:
-
-```dotenv
-VNPAY_RETURN_URL=https://backend-demo.trycloudflare.com/api/v1/payments/vnpay/return
-FRONTEND_PAYMENT_RETURN_URL=http://localhost:5173/payment/result
-```
-
-Sau đó khởi động lại backend ở Terminal 1. Return URL là đường trình duyệt quay về; frontend local chỉ dùng được trên máy đang chạy app.
-
-**IPN URL cần VNPAY cấu hình/kiểm tra trên đúng merchant:**
-
-```text
-https://backend-demo.trycloudflare.com/api/v1/payments/vnpay/ipn
-```
-
-Kiểm tra đường đi HTTPS bằng yêu cầu không có chữ ký:
+Sau khi liên kết MB trên tài khoản SePay của dự án, chạy từ `backend`:
 
 ```powershell
-Invoke-RestMethod 'https://backend-demo.trycloudflare.com/api/v1/payments/vnpay/ipn'
+./scripts/Configure-SePay.ps1
 ```
 
-Kết quả dự kiến `RspCode=97` (Invalid signature): tunnel đã tới endpoint, không phải xác nhận thanh toán. Không đặt trang đăng nhập/email PIN/CAPTCHA trước IPN vì VNPAY gọi server-to-server. Việc merchant chưa nhận IPN đang chờ hỗ trợ kỹ thuật; không tự sửa booking thành APPROVED từ Return URL hoặc lời trả lời AI.
+Nhập token Production ẩn, chọn người nhận và xác nhận. Khởi động lại backend để đọc `.env`. `POST /api/v1/bookings/{id}/pay` trả trang `/payment/bank/SP...` với QR, số tiền và mã chuyển khoản do server tạo. Backend kiểm tra API SePay mỗi 15 giây, tự xác nhận khi khớp chứng từ. Không cần public callback cho thanh toán local.
 
-## 3. Chia sẻ cả giao diện để người khác demo
+Trang kết quả `/payment/result?bookingId=...` đọc trạng thái database bằng JWT. Không nhập token vào biến `VITE_*` hoặc đưa `.env` vào Git. Backend phải chạy và có Internet trong lúc chờ tiền vào. Xem [PAYMENTS.md](backend/PAYMENTS.md) về sai số tiền, hết hạn và đối soát.
 
-Muốn mở từ điện thoại/máy khác qua Internet thì cần **hai tunnel**, không chỉ tunnel backend. Trình duyệt người xem không thể gọi localhost:8080 trên máy bạn.
+## 3. Chia sẻ ứng dụng qua HTTPS
 
-1. Giữ tunnel backend ở Terminal 3. Sửa `frontend/.env` sang backend HTTPS thật:
+Khi cần chia sẻ cho máy khác, triển khai backend/frontend trên host có HTTPS hoặc dùng tunnel thử nghiệm theo cấu hình của bạn. Frontend đặt `VITE_API_URL=https://<backend>/api/v1`; backend đặt `SEPAY_CHECKOUT_URL=https://<frontend>/payment/bank`. Khởi động lại dịch vụ sau khi đổi cấu hình và kiểm tra allowed hosts trong Vite. Token SePay chỉ nằm trên backend.
 
-   ```dotenv
-   VITE_API_URL=https://backend-demo.trycloudflare.com/api/v1
-   ```
+SePay dùng truy vấn API từ backend, không cần đăng ký callback khi thay hostname. URL Quick Tunnel có thể thay đổi khi khởi động lại. Không công khai PostgreSQL hoặc file `.env`.
 
-2. Khởi động lại frontend ở Terminal 2. Trong Terminal 4, mở tunnel cho giao diện:
-
-   ```powershell
-   cloudflared tunnel --url http://127.0.0.1:5173
-   ```
-
-3. Lấy URL frontend mới, ví dụ `https://frontend-demo.trycloudflare.com`. Dừng frontend bằng Ctrl+C ở Terminal 2 rồi chạy lại tại chính terminal đó, chỉ cho phép hostname vừa cấp:
-
-   ```powershell
-   $env:__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS = 'frontend-demo.trycloudflare.com'
-   npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
-   ```
-
-   Thay bằng hostname thật, không có `https://` hoặc đường dẫn. Không cần sửa vite.config.js hay đặt allowedHosts=true. Tunnel ở Terminal 4 vẫn giữ nguyên khi frontend khởi động lại.
-
-4. Trong `backend/.env`, đặt đường kết quả về frontend công khai:
-
-   ```dotenv
-   VNPAY_RETURN_URL=https://backend-demo.trycloudflare.com/api/v1/payments/vnpay/return
-   FRONTEND_PAYMENT_RETURN_URL=https://frontend-demo.trycloudflare.com/payment/result
-   ```
-
-   Khởi động lại backend sau khi sửa. IPN vẫn dùng URL backend ở mục 2, không dùng URL frontend.
-
-5. Chia sẻ **URL frontend**. Người xem đăng nhập app để dùng chat; backend gọi Gemini bằng khóa server. Không chia sẻ file `.env`.
-
-Nếu quay lại chạy hoàn toàn local, đổi frontend/.env về `http://localhost:8080/api/v1`, đổi FRONTEND_PAYMENT_RETURN_URL về `http://localhost:5173/payment/result`, rồi restart các tiến trình liên quan.
-
-## 4. Các tình huống thường gặp
-
-| Hiện tượng | Xử lý |
-| --- | --- |
-| Cổng 8080/5173 đang dùng | Dùng phiên đã chạy hoặc dừng đúng phiên cũ trước; không mở thêm một server cùng cổng |
-| Backend báo connection refused | Kiểm tra PostgreSQL đang chạy, cổng 5434 và cấu hình DB_URL |
-| Vite báo Blocked request / host not allowed | Thêm đúng hostname frontend vào biến __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS rồi restart frontend |
-| Frontend HTTPS không tải được API | Kiểm tra VITE_API_URL trỏ backend HTTPS thật, không để localhost hoặc HTTP; restart frontend |
-| Tunnel trả 502 | Backend/frontend tương ứng chưa chạy hoặc tunnel trỏ sai cổng |
-| Sửa .env nhưng app chưa đổi | Backend/Vite đọc cấu hình lúc khởi động; cần restart tiến trình tương ứng |
-| Chat báo hết hạn mức | Đợi cửa sổ rate limit hoặc quota Free Tier; không tự nâng billing để chữa lỗi |
-| VNPAY Return code 00 nhưng vẫn chờ | Kiểm tra IPN với kỹ thuật VNPAY; trạng thái thanh toán phải do backend xác nhận hợp lệ |
-
-Nếu backend đang được chạy nền bởi phiên Codex trước, thay vì terminal hiện tại, có thể dừng **đúng tiến trình đã xác minh** từ gốc repo:
+## 4. Kiểm tra
 
 ```powershell
-cd D:\PickleballCourtBookingApp
-$localBackendProcessId = [int](Get-Content '.\.local\postgres-backend.pid')
-$localBackendProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$localBackendProcessId"
-$expectedBackendJar = Join-Path (Get-Location) 'backend\target\mock-0.0.1-SNAPSHOT.jar'
-if ($localBackendProcess -and $localBackendProcess.CommandLine.Contains($expectedBackendJar)) {
-    Stop-Process -Id $localBackendProcessId
-} else {
-    Write-Host 'PID đã thay đổi hoặc không phải backend này; không dừng tiến trình.'
-}
+cd backend
+./mvnw.cmd clean verify
+cd ../frontend
+npm test
+npm run lint
+npm run build
 ```
 
-Với frontend, dừng bằng Ctrl+C ở terminal đã mở Vite. Không dùng lệnh dừng toàn bộ java.exe/node.exe vì có thể ảnh hưởng ứng dụng khác. Dừng backend JAR trước khi chạy clean/package trên Windows để tránh file JAR đang bị khóa.
-
-Quick Tunnel phục vụ thử nghiệm, hostname đổi khi mở phiên tunnel mới và hết hiệu lực khi tắt cloudflared. Mỗi lần đổi URL cần cập nhật URL trong `.env`, allowed host của frontend và IPN phía VNPAY nếu có thay đổi. Chat hiện dùng JSON thông thường, không dùng SSE.
-
-Nguồn: [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), [Vite allowedHosts](https://vite.dev/config/server-options.html#server-allowedhosts).
+Test tự động không chạy lịch kiểm tra ngân hàng Production. Người dùng tự xác nhận mọi giao dịch tiền thật trong ứng dụng ngân hàng. Không thanh toán lại khi đã chuyển tiền mà chưa được đối soát.

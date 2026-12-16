@@ -4,7 +4,7 @@
 
 Hướng dẫn chạy local và mở HTTPS bằng Cloudflare để demo: [RUN_LOCAL.md](../RUN_LOCAL.md).
 
-Luồng thanh toán đã nối với VNPAY Sandbox ở backend/PostgreSQL. Cấu hình merchant, Return URL và IPN HTTPS được mô tả tại [backend/PAYMENTS.md](../backend/PAYMENTS.md).
+Luồng thanh toán đã nối với MB/SePay ở backend/PostgreSQL. Cấu hình tài khoản MB, token Production và truy vấn API được mô tả tại [backend/PAYMENTS.md](../backend/PAYMENTS.md).
 Giảm giá trên 5 giờ và voucher tích lũy đã có trong form đặt sân, chi tiết đơn và Hồ sơ. Quy tắc và API: [backend/DISCOUNTS.md](../backend/DISCOUNTS.md).
 AI chat box Gemini đã tích hợp: nút **Trợ lý AI** góc dưới bên phải, hỏi–đáp về sân/ưu đãi/thanh toán và thẻ sân gợi ý dẫn tới trang chi tiết. Cần đăng nhập để gửi câu hỏi. Cấu hình và luồng xử lý: [backend/AI_CHAT.md](../backend/AI_CHAT.md).
 

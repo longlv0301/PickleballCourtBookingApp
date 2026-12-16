@@ -16,15 +16,15 @@ import project.group7.mock.service.*;
 
 import java.math.BigDecimal;
 import java.time.*;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties = {"booking.expiration.enabled=false", "loyalty.accrual.enabled=false",
-        "payment.vnpay.enabled=true", "payment.vnpay.tmn-code=TESTVNP1",
-        "payment.vnpay.hash-secret=payment-test-secret-not-a-merchant-key"})
+        "payment.sepay.enabled=true", "payment.sepay.api-token=test-only-token",
+        "payment.sepay.bank-account-id=test-bank-account", "payment.sepay.account-number=1234567890",
+        "payment.sepay.account-name=TEST ONLY"})
 @Transactional
 class DiscountFlowTests {
     @Autowired UserRepository users;
@@ -38,7 +38,7 @@ class DiscountFlowTests {
     @Autowired DiscountService discounts;
     @Autowired LoyaltyService loyalty;
     @Autowired PaymentService paymentService;
-    @Autowired VnpayGateway gateway;
+    @Autowired SePayService sepay;
     @Autowired Clock clock;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired jakarta.persistence.EntityManager entityManager;
@@ -184,28 +184,28 @@ class DiscountFlowTests {
     void validPaymentChargesDiscountedPriceAndRedeemsVoucherExactlyOnce() {
         LoyaltyVoucher voucher = voucher(customer, 1);
         Booking booking = create(6, 12, voucher.getCode());
-        var payment = paymentService.createPayment(booking.getId(), customer.getEmail(), "127.0.0.1");
-        assertTrue(payment.paymentUrl().contains("vnp_Amount=50000000"));
-        assertEquals("00", paymentService.processIpn(callback(payment.transactionRef(), "50000000", "00")).rspCode());
+        var payment = paymentService.createPayment(booking.getId(), customer.getEmail());
+        assertMoney("500000", sepay.checkout(payment.transactionRef(), customer.getEmail()).amount());
+        sepay.processTransfer(receipt(payment.transactionRef(), "500000"));
         assertEquals(BookingStatus.APPROVED, booking.getStatus());
         assertEquals(booking.getId(), voucher.getUsedBooking().getId());
         assertNull(voucher.getReservedBooking());
         assertEquals("USED", loyalty.account(customer.getEmail()).vouchers().get(0).status());
         assertEquals(0, customer.getLoyaltyMinutes()); // Future play earns no hours yet.
-        assertEquals("02", paymentService.processIpn(callback(payment.transactionRef(), "50000000", "00")).rspCode());
+        sepay.processTransfer(receipt(payment.transactionRef(), "500000"));
         assertEquals(1, vouchers.findByUserIdOrderByCreatedAtDesc(customer.getId()).size());
     }
 
     @Test
-    void failureKeepsReservationForRetryButLateSuccessDoesNotConsumeReleasedVoucher() {
+    void pendingTransferKeepsReservationButLateReceiptDoesNotConsumeReleasedVoucher() {
         LoyaltyVoucher voucher = voucher(customer, 1);
         Booking booking = create(6, 12, voucher.getCode());
-        var payment = paymentService.createPayment(booking.getId(), customer.getEmail(), "127.0.0.1");
-        assertEquals("00", paymentService.processIpn(callback(payment.transactionRef(), "50000000", "24")).rspCode());
+        var payment = paymentService.createPayment(booking.getId(), customer.getEmail());
+        assertEquals("PENDING", sepay.checkout(payment.transactionRef(), customer.getEmail()).paymentStatus());
         assertNull(voucher.getUsedBooking());
         assertEquals(booking.getId(), voucher.getReservedBooking().getId());
         bookingService.cancelMyBooking(booking.getId(), null, customer.getEmail());
-        assertEquals("00", paymentService.processIpn(callback(payment.transactionRef(), "50000000", "00")).rspCode());
+        sepay.processTransfer(receipt(payment.transactionRef(), "500000"));
         assertTrue(booking.isPaymentReviewRequired());
         assertNull(voucher.getUsedBooking());
         assertNull(voucher.getReservedBooking());
@@ -215,10 +215,10 @@ class DiscountFlowTests {
     void frozenDiscountsDoNotChangeWhenCourtPriceChanges() {
         Booking booking = create(6, 12, null);
         court.setPricePerHour(new BigDecimal("200000")); courts.flush();
-        var payment = paymentService.createPayment(booking.getId(), customer.getEmail(), "127.0.0.1");
+        var payment = paymentService.createPayment(booking.getId(), customer.getEmail());
         assertMoney("550000", booking.getTotalPrice());
         assertMoney("100000", booking.getBasePricePerHour());
-        assertTrue(payment.paymentUrl().contains("vnp_Amount=55000000"));
+        assertMoney("550000", sepay.checkout(payment.transactionRef(), customer.getEmail()).amount());
     }
 
     @Test
@@ -294,14 +294,9 @@ class DiscountFlowTests {
         catch (BusinessException ex) { return ex.getCode(); }
     }
 
-    private Map<String, String> callback(String reference, String amount, String code) {
-        Map<String, String> data = new HashMap<>();
-        data.put("vnp_TmnCode", "TESTVNP1"); data.put("vnp_TxnRef", reference); data.put("vnp_Amount", amount);
-        data.put("vnp_ResponseCode", code); data.put("vnp_TransactionStatus", code.equals("00") ? "00" : "02");
-        data.put("vnp_TransactionNo", Long.toString(Math.abs(UUID.randomUUID().getMostSignificantBits() % 100000000000000L) + 1));
-        data.put("vnp_PayDate", OffsetDateTime.now(clock).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")));
-        data.put("vnp_SecureHash", gateway.sign(data));
-        return data;
+    private SePayClient.BankTransfer receipt(String reference, String amount) {
+        return new SePayClient.BankTransfer("test-"+reference,"test-bank-account","1234567890",
+                new BigDecimal(amount),BigDecimal.ZERO,OffsetDateTime.now(clock),reference,"in");
     }
 
     private List<String> concurrent(Callable<String> first, Callable<String> second) throws Exception {

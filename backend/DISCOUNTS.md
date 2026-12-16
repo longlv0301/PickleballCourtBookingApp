@@ -21,7 +21,7 @@ Frontend đã mở thời lượng dài hơn 3 giờ, giới hạn theo khung l�
 1. Vào **Hồ sơ → Giờ tích lũy & Voucher** để xem số giờ, tiến độ mốc 20 giờ, mã voucher, hạn dùng và trạng thái.
 2. Trong form đặt sân, chọn ngày, giờ và một voucher khả dụng nếu có. Bảng giá hiển thị giá gốc, từng khoản giảm và thành tiền do server báo giá.
 3. Khi tạo booking, server khóa dữ liệu, tính lại giá và giữ voucher cho đơn trong thời hạn thanh toán. Nếu voucher hết hạn sớm hơn 10 phút, thời hạn giữ chỗ được rút ngắn tới hạn voucher.
-4. API VNPAY lấy **thành tiền đã giảm từ database**. Không nhận giá hoặc phần trăm giảm từ frontend. Đổi giá sân sau khi tạo đơn không đổi giá của đơn đã tạo.
+4. API thanh toán SePay lấy **thành tiền đã giảm từ database**. Không nhận giá hoặc phần trăm giảm từ frontend. Đổi giá sân sau khi tạo đơn không đổi giá của đơn đã tạo.
 5. Thanh toán được xác nhận hợp lệ mới chuyển voucher sang `USED`. Thanh toán thất bại vẫn giữ voucher để thử lại trong hạn; hủy/hết hạn booking giải phóng voucher nếu voucher vẫn còn hiệu lực.
 6. Giao dịch thành công đến sau khi đơn hủy/hết hạn được đưa vào đối soát, không đốt voucher đã giải phóng hoặc được giữ cho một đơn khác.
 
@@ -46,4 +46,4 @@ Voucher không thể chuyển sang tài khoản khác hoặc giữ cho hai booki
 
 `mvnw.cmd verify` kiểm tra mốc đúng 5h/trên 5h, hai trần 50.000đ, thứ tự cộng dồn, giá snapshot, cộng giờ sau khi chơi, các mốc 20h/40h, phần giờ lẻ, voucher hết hạn/khác chủ/đã dùng, giữ–hủy–hết hạn, thanh toán thất bại hoặc muộn và các tình huống đồng thời.
 
-Các fixture được rollback hoặc chỉ dọn đúng dữ liệu kiểm thử riêng. Không tạo thanh toán thật trên VNPAY để chạy test.
+Các fixture được rollback hoặc chỉ dọn đúng dữ liệu kiểm thử riêng. Không tạo thanh toán thật trên SePay để chạy test.

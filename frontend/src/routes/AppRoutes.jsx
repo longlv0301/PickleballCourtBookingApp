@@ -17,6 +17,7 @@ const FacilityDetail = lazy(() => import('../pages/FacilityDetail.jsx'))
 const Profile = lazy(() => import('../pages/Profile.jsx'))
 const MyBookings = lazy(() => import('../pages/MyBookings.jsx'))
 const PaymentResult = lazy(() => import('../pages/PaymentResult.jsx'))
+const BankPayment = lazy(() => import('../pages/BankPayment.jsx'))
 const OwnerFacilities = lazy(() => import('../pages/owner/OwnerFacilities.jsx'))
 const OwnerFacilityMap = lazy(() => import('../pages/owner/OwnerFacilityMap.jsx'))
 const OwnerCourts = lazy(() => import('../pages/owner/OwnerCourts.jsx'))
@@ -61,6 +62,7 @@ export function AppRoutes() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/my-bookings" element={<MyBookings />} />
             <Route path="/payment/result" element={<PaymentResult />} />
+            <Route path="/payment/bank/:reference" element={<BankPayment />} />
             <Route path="/403" element={<Forbidden />} />
           </Route>
 

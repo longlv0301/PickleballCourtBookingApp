@@ -176,7 +176,7 @@ VALUES
     -- Các đơn đã hoàn thành (quá khứ so với 2026-12-11, trạng thái APPROVED)
     (4, 1, '2026-12-08', '18:00:00', '20:00:00', 360000, 'APPROVED', 'Đánh đôi 4 người, thuê thêm 2 vợt carbon', 'Đã thanh toán và xác nhận giữ sân', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (5, 4, '2026-12-09', '17:00:00', '19:00:00', 500000, 'APPROVED', 'Giao lưu CLB Pickleball Mỹ Đình', 'Đã xác nhận', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    (7, 9, '2026-12-10', '19:00:00', '21:00:00', 520000, 'APPROVED', 'Tập luyện chuẩn bị giải phong trào', 'Đã thanh toán VNPay', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    (7, 9, '2026-12-10', '19:00:00', '21:00:00', 520000, 'APPROVED', 'Tập luyện chuẩn bị giải phong trào', 'Đã thanh toán SePay', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
     (8, 17, '2026-12-10', '07:00:00', '09:00:00', 260000, 'APPROVED', 'Đánh sáng sớm mát mẻ', 'Đã xác nhận', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
 
     -- Các đơn sắp tới: APPROVED

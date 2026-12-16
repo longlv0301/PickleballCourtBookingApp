@@ -21,7 +21,6 @@ import project.group7.mock.service.PaymentService;
 import project.group7.mock.service.DiscountService;
 import project.group7.mock.dto.response.DiscountQuote;
 import project.group7.mock.dto.response.PaymentLinkResponse;
-import jakarta.servlet.http.HttpServletRequest;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -42,9 +41,8 @@ public class BookingController {
 
     @PostMapping("/{id}/pay")
     @PreAuthorize("isAuthenticated()")
-    public PaymentLinkResponse pay(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt,
-                                   HttpServletRequest request) {
-        return paymentService.createPayment(id, jwt.getSubject(), request.getRemoteAddr());
+    public PaymentLinkResponse pay(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return paymentService.createPayment(id, jwt.getSubject());
     }
 
     // GET /api/v1/bookings - Admin xem toàn bộ đơn đặt sân
@@ -100,7 +98,7 @@ public class BookingController {
                 .body(bookingService.createBooking(request, jwt.getSubject()));
     }
 
-    // Legacy endpoint: manual status changes are rejected; valid VNPAY IPN confirms payment.
+    // Legacy endpoint: manual status changes are rejected; verified SePay bank transactions confirm payment.
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('OWNER', 'ADMIN')")
     public ResponseEntity<BookingResponse> updateBookingStatus(

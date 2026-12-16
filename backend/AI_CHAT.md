@@ -258,7 +258,7 @@ Jackson chịu trách nhiệm escape dấu nháy, xuống dòng và ký tự đ�
 - Booking trên 5h giảm 10% tối đa 50.000đ; đúng 5h chưa được giảm thời lượng.
 - Mỗi 20h đã thanh toán và chơi xong nhận voucher 10%, tối đa 50.000đ, hạn 30 ngày.
 - Giảm thời lượng trước rồi một voucher trên phần còn lại; mỗi ưu đãi có trần riêng. Ví dụ 6h × 100.000đ còn 550.000đ; nếu dùng voucher hợp lệ thì còn 500.000đ.
-- Hướng dẫn luồng VNPAY và kiểm tra trạng thái; không suy diễn thanh toán thành công từ Return URL/lời kể khách và không tự thao tác booking/thanh toán.
+- Hướng dẫn luồng SePay và kiểm tra trạng thái; không suy diễn thanh toán thành công từ lời kể khách hoặc tham số trên trình duyệt và không tự thao tác booking/thanh toán.
 - Trả JSON gồm `answer` (văn bản thuần) và `recommendedCourtIds` (tối đa 3 mã sân). Khi chỉ giải thích ưu đãi/thanh toán thì mảng mã sân rỗng.
 
 Đây mới là định dạng yêu cầu AI trả. Bước kết nối sẽ bổ sung cấu hình JSON output và bộ kiểm tra kết quả. Backend sẽ dùng mã sân đã kiểm tra để lấy lại tên/giá từ database và tạo `recommendedCourts` của ChatResponse. Không nhận tên/giá do AI tự viết làm dữ liệu chính thức.
@@ -432,4 +432,4 @@ Frontend giữ tối đa 20 lượt gần nhất trong RAM. Thu gọn/mở lại
 - Booking trên 5 giờ: giảm 10%, tối đa 50.000đ; đúng 5 giờ chưa được giảm.
 - Mỗi 20 giờ đã thanh toán và chơi xong: một voucher 10%, tối đa 50.000đ, hạn 30 ngày.
 - Giảm thời lượng trước, rồi áp dụng một voucher; số tiền chính thức do backend tính.
-- AI tư vấn và hướng dẫn, không tự xác nhận thanh toán. VNPAY đang chờ hỗ trợ kỹ thuật kiểm tra IPN; xem `../PROJECT_STATUS.md`.
+- AI tư vấn và hướng dẫn, không tự xác nhận thanh toán. Thanh toán MB/SePay đã kiểm thử tiền thật; xem [báo cáo E2E](../docs/SEPAY_E2E_2026-12-17.md)../PROJECT_STATUS.md`.

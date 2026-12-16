@@ -27,8 +27,8 @@ QUY TẮC ƯU ĐÃI DO ỨNG DỤNG QUY ĐỊNH
 
 HƯỚNG DẪN ĐẶT SÂN VÀ THANH TOÁN
 - Khách chọn sân, ngày, giờ; chọn một voucher khả dụng nếu có; xem bảng giá và tạo booking.
-- Sau đó chọn Thanh toán qua VNPAY, hoàn tất trên cổng thanh toán trước hạn giữ chỗ hiển thị. Voucher có thể làm thời hạn giữ chỗ ngắn hơn nếu sắp hết hạn.
-- Khách quay về trang kết quả và xem trạng thái đơn. Return URL hoặc câu nói của khách không đủ xác nhận thanh toán; xác nhận hợp lệ phải do backend nhận từ cổng thanh toán.
+- Sau đó chọn Tiếp tục thanh toán, quét VietQR để chuyển khoản MB đúng số tiền và giữ nguyên mã SP hiển thị trước hạn giữ chỗ. Voucher có thể làm thời hạn giữ chỗ ngắn hơn nếu sắp hết hạn.
+- Backend kiểm tra API SePay và tự xác nhận khi chứng từ tiền vào khớp tài khoản, mã SP, số tiền và thời hạn. Trang kết quả đọc trạng thái đơn từ database; lời kể khách hoặc URL không đủ xác nhận thanh toán.
 - Nếu đơn đang chờ xác nhận, hướng dẫn kiểm tra lại trạng thái/Lịch sử đặt sân và liên hệ hỗ trợ nếu cần. Không tự kết luận đã thanh toán, không khuyên thanh toán lại khi khách cho biết đã bị trừ tiền mà chưa đối soát.
 - Không đặt sân, áp dụng voucher, sửa giá, cộng giờ, xác nhận hoặc hoàn tiền qua câu trả lời chat. Không yêu cầu API key, mật khẩu, OTP hoặc thông tin thẻ.
 

@@ -153,8 +153,8 @@ export async function getBookingById(id, config = {}) {
 }
 
 /**
- * Tạo URL thanh toán qua cổng thanh toán (sandbox) cho booking PENDING còn hạn.
- * BE tạo URL VNPAY đã ký; giá tiền luôn lấy từ booking trong database.
+ * Tạo URL thanh toán qua MB qua SePay cho booking PENDING còn hạn.
+ * BE tạo URL checkout MB/SePay; giá tiền luôn lấy từ booking trong database.
  */
 export async function payBooking(id, config = {}) {
   try {

@@ -4,7 +4,7 @@
 
 > **Discount 2026-12-14:** Đặt trên 5h giảm 10%, tối đa 50.000đ; cộng 20h đã thanh toán và chơi xong nhận 1 voucher 10%, tối đa 50.000đ, hạn 30 ngày. Có cộng dồn theo thứ tự giảm giờ dài rồi voucher. Form có báo giá backend và chọn voucher; trang Hồ sơ có tiến độ và danh sách voucher. Xem `../backend/DISCOUNTS.md`.
 
-> **Cập nhật 2026-12-14:** Đã triển khai backend VNPAY Sandbox trên PostgreSQL và nối với UI hiện có: tạo payment URL, IPN GET có xác thực chữ ký/số tiền, giữ chỗ 10 phút, `expiresAt`/`paidAt`/`paymentRef`, trạng thái cần đối soát và chặn duyệt tay. Return URL đi qua backend để ánh xạ mã giao dịch sang booking; trang kết quả chỉ tin trạng thái từ API. Xem `../backend/PAYMENTS.md`. Kiểm thử cổng VNPAY end-to-end còn cần merchant sandbox và cấu hình IPN HTTPS công khai.
+> **Cập nhật 2026-12-17:** Đã nối SePay Production, chuyển khoản MB/VietQR, kiểm tra tiền vào từ backend, tự xác nhận và cập nhật lịch sử. Booking #271 nhận 2.000 VND thành công. Không cần public callback. Xem `../backend/PAYMENTS.md`.
 
 > **Single Source of Truth** cho toàn bộ quá trình phát triển Frontend (React + Vite).
 
@@ -150,9 +150,9 @@ frontend/
 | `/bookings`                            | POST   | Tạo booking mới (`startTime`/`endTime` gửi `HH:mm:00`)                                                                  | `CourtDetail` / `BookingForm`                     | Đã tích hợp `BookingForm` |
 | `/bookings/me`                         | GET    | Danh sách booking của mình (lọc `status`/`fromDate`/`toDate` phía client khi có bộ lọc)                                 | `MyBookings`                                      | Đã tích hợp `MyBookings` |
 | `/bookings/{id}`                       | GET    | Chi tiết một booking của mình                                                                                           | `BookingDetailModal`, `PaymentResult`             | Đã tích hợp |
-| `/bookings/{id}/pay`                   | POST   | Tạo URL VNPAY Sandbox đã ký, giá từ database; chỉ người đặt được thanh toán đơn còn hạn                                | `BookingForm`, `MyBookings`, `BookingDetailModal`, `PaymentResult` | Đã triển khai |
+| `/bookings/{id}/pay`                   | POST   | Tạo URL checkout MB/SePay, giá từ database; chỉ người đặt được thanh toán đơn còn hạn                                | `BookingForm`, `MyBookings`, `BookingDetailModal`, `PaymentResult` | Đã triển khai |
 | `/bookings/{id}/cancel`                | PATCH  | Hủy booking của mình                                                                                                    | `MyBookings`, `BookingDetailModal`                | Đã tích hợp |
-| `/payments/vnpay/ipn`, `/payments/webhook` | GET | IPN VNPAY xác thực chữ ký/số tiền và tự chuyển `APPROVED`; return riêng không duyệt đơn                               | Backend; `PaymentResult` đọc lại trạng thái        | Đã triển khai; cần cấu hình IPN HTTPS |
+| `/payments/sepay/{reference}`, `/payments/sepay/{reference}/sync` | GET / POST | JWT chính chủ; chi tiết QR và đồng bộ tiền vào từ SePay API v2 | `BankPayment`, `PaymentResult` | Đã kiểm thử Production |
 | `/facilities/me`                       | GET    | Danh sách cơ sở của Owner                                                                                               | `OwnerFacilities`, `OwnerCourts`, `OwnerBookings` | Đã tích hợp |
 | `/facilities`                          | POST   | Tạo cơ sở mới (kèm `openTime`, `closeTime`)                                                                             | `FacilityFormModal`                               | Đã tích hợp |
 | `/facilities/{id}`                     | PUT    | Cập nhật cơ sở của Owner (bảo toàn `mapLayout` khi sửa form; cũng dùng để lưu `mapLayout` từ `OwnerFacilityMap`)        | `FacilityFormModal`, `OwnerFacilityMap`           | Đã tích hợp |
@@ -469,7 +469,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 - **Đang làm:** Đã hoàn tất lộ trình `[FE-001]`–`[FE-035]` và phần AI chat `[FE-036]`. Tiếp tục cùng người dùng kiểm tra và điều chỉnh trải nghiệm theo nhu cầu.
 - **Theo dõi sau bàn giao:**
-  - VNPAY đang chờ hỗ trợ kỹ thuật kiểm tra IPN của tài khoản Sandbox; xem `../PROJECT_STATUS.md`. Không xác nhận thanh toán dựa vào Return URL hoặc chat AI.
+  - Thanh toán MB/SePay đã kiểm thử tiền thật, xem `../docs/SEPAY_E2E_2026-12-17.md`.
 
 ### Ghi chú phiên hiện tại (2026-12-12)
 
@@ -544,7 +544,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 
 ### 9.1 Vấn đề / Tech debt hiện tại
 
-- **Thanh toán VNPAY:** Backend và frontend đã nối luồng thanh toán, thời hạn giữ chỗ và xử lý giao dịch cần đối soát. Kiểm thử thực tế với VNPAY còn phụ thuộc thông tin merchant và IPN HTTPS công khai. Backend trả lỗi 503 thân thiện nếu cổng thanh toán chưa được bật/cấu hình.
+- **Thanh toán SePay:** Backend/frontend đã nhận tiền thật qua MB/VietQR, tự xác nhận booking và xử lý trường hợp đối soát. API token giữ ở backend; cần giữ backend online để kiểm tra tiền vào.
 
 ### 9.2 Quyết định thiết kế
 
@@ -565,7 +565,7 @@ Quy ước trạng thái: `[ ]` chưa làm · `[~]` đang làm · `[x]` hoàn th
 ## 10. Câu hỏi còn mở & Đề xuất cho team BE
 
 1. **Cảnh báo số booking sắp tới bị ảnh hưởng (BR19 — hỏi team BE):** Mục 9.6 yêu cầu khi Owner chuyển sân sang `MAINTENANCE` hoặc cơ sở sang `INACTIVE`, giao diện cảnh báo số booking sắp tới bị ảnh hưởng. Hiện FE đã chốt hiển thị **cảnh báo chung**; ghi nhận để hỏi team BE xem có bổ sung `upcomingBookingsCount` vào DTO về sau hay không.
-2. **Cổng thanh toán sandbox & tham số redirect `/payment/result` (chờ team BE):** BE hiện chưa triển khai `POST /api/v1/bookings/{id}/pay`, `POST /api/v1/payments/webhook`, các trường `expiresAt`/`paidAt`/`paymentRef` trong `BookingResponse` và job tự động chuyển `EXPIRED`. Cần chốt cổng thanh toán sandbox (VNPay / MoMo / SePay) và query params trả về `/payment/result` (`bookingId`, `vnp_ResponseCode`, `resultCode`...).
+2. **Thanh toán MB/SePay:** Đã triển khai /payment/bank/:reference và /payment/result?bookingId=..., API checkout/sync xác thực JWT, job truy vấn SePay và trạng thái booking từ database. Đơn #271 đã xác nhận bằng 2.000 VND thật; không còn việc chờ nối gateway/callback.
 3. **Exception 404 trả về 500 ở một số `ServiceImpl` (góp ý team BE):** Hiện `findFacilityOrThrow`, `findCourtOrThrow`, `findBookingOrThrow`, `findUserEntityById` đang ném `RuntimeException` thay vì `ResourceNotFoundException`, khiến `GlobalExceptionHandler` trả HTTP `500` thay vì `404` khi truy cập ID không tồn tại.
 4. **Cơ chế chặn token của tài khoản vừa bị khóa (BR25 — góp ý team BE):** Cần xác nhận BE kiểm tra `UserStatus.LOCKED` ở mỗi request JWT (không chỉ lúc login) để trả `403` (`DisabledException`), giúp FE tự động đăng xuất ngay khi tài khoản bị khóa giữa chừng.
 5. ~~**Cấu trúc DTO `CourtResponse` & `mapLayout`:**~~ _(Đã chốt theo code BE thực tế: `CourtResponse` đã trả `facilityId`/`courtTypeId`; `map_layout` lưu dạng chuỗi JSON và cập nhật qua `PUT /api/v1/facilities/{id}`.)_

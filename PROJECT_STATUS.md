@@ -1,24 +1,22 @@
 # Tiến độ và việc đang chờ
 
-Cập nhật ngày 15/12/2026 (Asia/Ho_Chi_Minh).
+Cập nhật ngày 17/12/2026 (Asia/Ho_Chi_Minh).
 
 ## Đã triển khai
 
 - Backend dùng PostgreSQL; migration có backup và giữ dữ liệu hiện có.
-- Luồng VNPAY Sandbox, giữ chỗ, kiểm tra chữ ký IPN, đối soát callback muộn.
+- Chuyển khoản MB/VietQR qua SePay, giữ chỗ có hạn, xác minh tiền vào và đối soát giao dịch muộn.
 - Booking trên 5 giờ giảm 10%, tối đa 50.000đ. Mỗi 20 giờ đã thanh toán và chơi xong nhận voucher 10%, tối đa 50.000đ, hạn 30 ngày. Hai ưu đãi cộng dồn theo thứ tự giảm thời lượng rồi một voucher.
 - Kiểm thử backend: 33 bài qua; frontend lint/build qua và đã kiểm tra giao diện.
 - Chỉ trên database local: tài khoản `demo20h@example.test` / `123456` có 25 giờ tích lũy (20h ban đầu + 5h bổ sung), đã cấp một voucher. Dữ liệu này không tự seed khi khởi động.
 
-## VNPAY — đang chờ hỗ trợ kỹ thuật
+## Thanh toán SePay — đã kiểm thử tiền thật
 
-- Người dùng đang chờ VNPAY kiểm tra cấu hình IPN của tài khoản Sandbox mới. Đầu mối trong email đăng ký: `kythuatctt@vnpay.vn`.
-- Giao dịch thử booking #61 trả về trình duyệt `resultCode=00` nhưng backend chưa nhận IPN; đơn đã hết hạn. Không tự chuyển đơn sang APPROVED từ Return URL.
-- Endpoint IPN qua HTTPS đã kiểm tra truy cập được, trả mã 97 đúng khi không có chữ ký. Chưa xác nhận được URL IPN thực tế đang gắn với terminal trên phía VNPAY.
-- API truy vấn giao dịch đã thử chỉ đọc nhưng trả mã 99, chưa đủ căn cứ xác nhận thanh toán.
-- Sau khi hỗ trợ phản hồi: kiểm tra URL tunnel hiện tại, đăng ký lại IPN nếu cần, thử booking mới, xác nhận IPN hợp lệ, đúng số tiền và trạng thái trong PostgreSQL.
-- Quick Tunnel đổi URL khi mở phiên mới; đối chiếu cấu hình đang chạy, không lấy URL cũ trong lịch sử làm mặc định.
-- Không lưu khóa bí mật vào Git. Chi tiết vận hành: [backend/PAYMENTS.md](backend/PAYMENTS.md).
+- SePay API v2 Production kết nối tài khoản MB của dự án. Cấu hình riêng giữ trong `backend/.env`.
+- Booking #271 nhận đúng 2.000 VND lúc 00:16 ngày 17/12/2026, tự chuyển APPROVED/SUCCEEDED, lưu paidAt và chứng từ; giao diện và lịch sử cập nhật thành công.
+- 21 kiểm tra API trước/sau thanh toán pass; sync lặp không ghi nhận thêm, chặn thanh toán/hủy lại và đặt trùng. Sân kiểm thử đã INACTIVE, chứng từ vẫn giữ để tra cứu.
+- Backend truy vấn SePay mỗi 15 giây, không cần public callback. Sai tiền, thanh toán muộn hoặc chuyển thêm cần đối soát.
+- Chi tiết: [PAYMENTS.md](backend/PAYMENTS.md), [báo cáo E2E](docs/SEPAY_E2E_2026-12-17.md).
 
 ## Đang chuyển sang
 
@@ -37,6 +35,5 @@ AI chat box được làm cùng người dùng từng bước để hiểu luồ
 - Kiểm tra Gemini thật ngày 15/12/2026: câu hỏi ưu đãi trả HTTP 200 khoảng 4 giây, tính đúng 600.000đ → 550.000đ → 500.000đ; câu hỏi chọn sân trả HTTP 200 khoảng 6,3 giây, gợi ý sân #1/#2 giá 180.000đ/giờ được đối chiếu lại PostgreSQL. Tài khoản demo vẫn có 25 giờ tích lũy.
 - Bước 7: đã thêm giao diện AIChatBox ở góc dưới màn hình, chatApi dùng JWT, câu trả lời văn bản và thẻ sân gợi ý. Có trạng thái chờ/lỗi/thử lại, tối đa 5 lượt hỏi–đáp thành công gửi làm lịch sử, giữ hội thoại khi chuyển trang và xóa khi đăng xuất/đổi tài khoản.
 - Frontend: 5 unit tests qua, lint/build qua, kiểm tra Gemini thật qua UI. Thử lại lỗi kết nối thành công; câu hỏi nối tiếp hiểu ngữ cảnh; mở đúng sân #1 từ thẻ; viewport 390px nằm trọn màn hình. Dữ liệu hội thoại chỉ ở RAM, không lưu database/localStorage.
-- Hướng dẫn chạy local và mở HTTPS bằng Cloudflare: [RUN_LOCAL.md](RUN_LOCAL.md). Bao gồm backend/IPN và phương án hai tunnel để chia sẻ cả frontend.
+- Hướng dẫn chạy local và mở HTTPS bằng Cloudflare: [RUN_LOCAL.md](RUN_LOCAL.md). Bao gồm backend/frontend và cấu hình checkout khi chia sẻ để chia sẻ cả frontend.
 - Tiếp theo: cùng người dùng rà soát câu hỏi và cải thiện trải nghiệm nếu cần.
-- VNPAY tiếp tục chờ hỗ trợ kỹ thuật như ghi chú phía trên.
