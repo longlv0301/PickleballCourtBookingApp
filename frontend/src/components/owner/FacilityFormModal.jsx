@@ -175,7 +175,11 @@ export function FacilityFormModal({
               values.status === FACILITY_STATUS.INACTIVE
 
             return (
-              <Form noValidate onSubmit={onFormSubmit}>
+              <Form
+                noValidate
+                onSubmit={onFormSubmit}
+                className="d-flex flex-column flex-grow-1 overflow-hidden"
+              >
                 <Modal.Body>
                   {submitError && (
                     <Alert variant="danger" className="mb-3">
@@ -209,23 +213,27 @@ export function FacilityFormModal({
                         <Form.Label className="fw-medium">
                           Quận/huyện <span className="text-danger">*</span>
                         </Form.Label>
-                        <Form.Select
+                        <Form.Control
+                          type="text"
                           name="district"
+                          list="facility-district-options"
+                          placeholder={
+                            districtsLoading
+                              ? 'Đang tải gợi ý quận/huyện...'
+                              : 'Ví dụ: Quận 1, Cầu Giấy...'
+                          }
                           value={values.district}
                           onChange={handleChange}
                           onBlur={handleBlur}
                           isInvalid={Boolean(touched.district && errors.district)}
-                          disabled={isSubmitting || districtsLoading}
-                        >
-                          <option value="">
-                            {districtsLoading ? 'Đang tải danh sách quận/huyện...' : '-- Chọn quận/huyện --'}
-                          </option>
+                          disabled={isSubmitting}
+                          maxLength={100}
+                        />
+                        <datalist id="facility-district-options">
                           {districtOptions.map((district) => (
-                            <option key={district} value={district}>
-                              {district}
-                            </option>
+                            <option key={district} value={district} />
                           ))}
-                        </Form.Select>
+                        </datalist>
                         <Form.Control.Feedback type="invalid">
                           {errors.district}
                         </Form.Control.Feedback>
@@ -234,7 +242,9 @@ export function FacilityFormModal({
 
                     <Col xs={12} md={6}>
                       <Form.Group controlId="facility-city">
-                        <Form.Label className="fw-medium">Tỉnh/thành phố</Form.Label>
+                        <Form.Label className="fw-medium">
+                          Tỉnh/thành phố <span className="text-danger">*</span>
+                        </Form.Label>
                         <Form.Control
                           type="text"
                           name="city"

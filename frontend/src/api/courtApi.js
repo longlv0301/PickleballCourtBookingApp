@@ -66,11 +66,19 @@ export function normalizeCourtDto(court, facilityMap = null) {
   }
 }
 
-function sortCourts(courts, sortParam) {
-  if (!sortParam || typeof sortParam !== 'string') return courts
+function normalizeSortParam(sortParam) {
+  if (!sortParam || typeof sortParam !== 'string') return undefined
   const [rawField, rawDirection = 'asc'] = sortParam.split(',')
-  const field = rawField.trim()
-  const dir = rawDirection.trim().toLowerCase() === 'desc' ? -1 : 1
+  const field = rawField.trim() === 'price' ? 'pricePerHour' : rawField.trim()
+  const direction = rawDirection.trim().toLowerCase() === 'desc' ? 'desc' : 'asc'
+  return field ? `${field},${direction}` : undefined
+}
+
+function sortCourts(courts, sortParam) {
+  const normalized = normalizeSortParam(sortParam)
+  if (!normalized) return courts
+  const [field, direction] = normalized.split(',')
+  const dir = direction === 'desc' ? -1 : 1
 
   return [...courts].sort((a, b) => {
     if (field === 'pricePerHour') {
@@ -97,7 +105,7 @@ export async function getCourts(params = {}, config = {}) {
     courtTypeId: params.typeId ?? params.courtTypeId,
     minPrice: params.minPrice,
     maxPrice: params.maxPrice,
-    sort: params.sort,
+    sort: normalizeSortParam(params.sort),
     page: 0,
     size: 200,
   })

@@ -23,7 +23,7 @@ import PaginationBar from '../../components/PaginationBar.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import CourtFormModal from '../../components/owner/CourtFormModal.jsx'
 import { useFetch } from '../../hooks/useFetch.js'
-import { FACILITY_STATUS } from '../../utils/constants.js'
+import { COURT_STATUS, FACILITY_STATUS } from '../../utils/constants.js'
 import { getErrorMessage } from '../../utils/errorHelper.js'
 import { formatCurrency } from '../../utils/formatCurrency.js'
 
@@ -142,17 +142,12 @@ export function OwnerCourts() {
 
     try {
       await ownerApi.deleteCourt(deleteTarget.id)
-      toast.success(`Đã xóa sân "${deleteTarget.name}".`)
+      toast.success(`Đã chuyển sân "${deleteTarget.name}" sang Ngừng hoạt động.`)
       setDeleteTarget(null)
-
-      if (courts.length === 1 && page > 0) {
-        setPage((prev) => Math.max(0, prev - 1))
-      } else {
-        refetch()
-      }
+      refetch()
     } catch (err) {
       toast.error(
-        getErrorMessage(err, 'Không thể xóa sân. Vui lòng thử lại hoặc chuyển sân sang Đang bảo trì.'),
+        getErrorMessage(err, 'Không thể ngừng hoạt động sân. Vui lòng thử lại.'),
       )
       setDeleteTarget(null)
     } finally {
@@ -370,19 +365,25 @@ export function OwnerCourts() {
                               variant="outline-primary"
                               size="sm"
                               onClick={() => handleOpenEdit(court)}
-                              className="d-inline-flex align-items-center gap-1"
+                              className="d-inline-flex align-items-center gap-1 text-nowrap"
                             >
-                              <Pencil size={14} />
+                              <Pencil size={14} className="flex-shrink-0" />
                               <span>Sửa</span>
                             </Button>
                             <Button
                               variant="outline-danger"
                               size="sm"
                               onClick={() => setDeleteTarget(court)}
-                              className="d-inline-flex align-items-center gap-1"
+                              disabled={court.status === COURT_STATUS.INACTIVE}
+                              className="d-inline-flex align-items-center gap-1 text-nowrap"
+                              title={
+                                court.status === COURT_STATUS.INACTIVE
+                                  ? 'Sân đã ngừng hoạt động'
+                                  : 'Ngừng hoạt động sân'
+                              }
                             >
-                              <Trash2 size={14} />
-                              <span>Xóa</span>
+                              <Trash2 size={14} className="flex-shrink-0" />
+                              <span>Ngừng HĐ</span>
                             </Button>
                           </div>
                         </td>
@@ -419,13 +420,13 @@ export function OwnerCourts() {
 
       <ConfirmModal
         show={Boolean(deleteTarget)}
-        title="Xác nhận xóa sân"
+        title="Xác nhận ngừng hoạt động sân"
         message={
           deleteTarget
-            ? `Bạn có chắc chắn muốn xóa sân "${deleteTarget.name}"? Thao tác này không thể hoàn tác.`
+            ? `Bạn có chắc chắn muốn chuyển sân "${deleteTarget.name}" sang trạng thái Ngừng hoạt động?`
             : ''
         }
-        confirmLabel="Xóa sân"
+        confirmLabel="Ngừng hoạt động"
         confirmVariant="danger"
         loading={deleting}
         onConfirm={handleConfirmDelete}
@@ -434,8 +435,8 @@ export function OwnerCourts() {
         }}
       >
         <p className="small text-muted mb-0">
-          Lưu ý: Sân đã có lịch sử đặt sân sẽ không thể xóa. Trong trường hợp đó, bạn hãy chuyển sân
-          sang trạng thái <strong>Đang bảo trì</strong>.
+          Sân sẽ bị ẩn khỏi danh sách công khai và không nhận đặt mới. Bạn có thể kích hoạt lại bất
+          cứ lúc nào trong phần <strong>Sửa</strong>.
         </p>
       </ConfirmModal>
     </Container>

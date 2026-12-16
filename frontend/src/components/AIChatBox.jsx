@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { sendChatMessage } from '../api/chatApi.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { buildChatHistory, CHAT_MESSAGE_LIMIT, CHAT_TURN_LIMIT, getChatErrorMessage } from '../utils/chatUtils.js'
+import { ROLES } from '../utils/constants.js'
 import ChatCourtCard from './ChatCourtCard.jsx'
 
 const SUGGESTIONS = [
@@ -14,6 +15,7 @@ const SUGGESTIONS = [
 
 export default function AIChatBox() {
   const { user, isAuthenticated, authLoading } = useAuth()
+  if (user?.role === ROLES.ADMIN) return null
   // Remount the session on logout/account changes, clearing both history and in-flight requests.
   return <ChatSession key={isAuthenticated ? user.id : 'guest'} authenticated={isAuthenticated} authLoading={authLoading} />
 }
@@ -70,7 +72,11 @@ function ChatSession({ authenticated, authLoading }) {
       return
     }
     const controller = new AbortController()
-    const turnId = retryId || crypto.randomUUID()
+    const turnId =
+      retryId ||
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `turn-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     const history = buildChatHistory(turns)
     requestRef.current = controller
     setSending(true)

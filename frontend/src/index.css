@@ -22,6 +22,14 @@ body {
   z-index: 1060;
 }
 
+.modal-dialog-scrollable .modal-content > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .app-nav-link {
   color: #495057;
   font-weight: 500;
@@ -42,6 +50,22 @@ body {
 @media (min-width: 992px) {
   .border-lg-0 {
     border-top: 0 !important;
+  }
+}
+
+@media (min-width: 1200px) {
+  .border-xl-0 {
+    border-top: 0 !important;
+  }
+}
+
+.app-footer {
+  padding-bottom: 4.5rem !important;
+}
+
+@media (min-width: 1200px) {
+  .app-footer {
+    padding-bottom: 1rem !important;
   }
 }
 
@@ -213,7 +237,7 @@ body {
   bottom: 5.5rem;
   z-index: 1040;
   width: min(440px, calc(100% - 2rem));
-  height: min(680px, calc(100dvh - 7rem));
+  height: min(680px, calc(100dvh - 10rem));
   display: flex;
   flex-direction: column;
   overflow: hidden;

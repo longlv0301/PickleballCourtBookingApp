@@ -48,6 +48,7 @@ export const loginSchema = Yup.object({
     .required('Vui lòng nhập email'),
   password: Yup.string()
     .min(6, 'Mật khẩu tối thiểu 6 ký tự')
+    .max(100, 'Mật khẩu tối đa 100 ký tự')
     .required('Vui lòng nhập mật khẩu'),
 })
 
@@ -64,6 +65,7 @@ export const registerSchema = Yup.object({
   phone: optionalPhoneField,
   password: Yup.string()
     .min(6, 'Mật khẩu tối thiểu 6 ký tự')
+    .max(100, 'Mật khẩu tối đa 100 ký tự')
     .required('Vui lòng nhập mật khẩu'),
   confirmPassword: Yup.string()
     .oneOf([Yup.ref('password')], 'Mật khẩu xác nhận không khớp')
@@ -82,51 +84,68 @@ export const changePasswordSchema = Yup.object({
   oldPassword: Yup.string().required('Vui lòng nhập mật khẩu hiện tại'),
   newPassword: Yup.string()
     .min(6, 'Mật khẩu mới tối thiểu 6 ký tự')
+    .max(100, 'Mật khẩu mới tối đa 100 ký tự')
     .required('Vui lòng nhập mật khẩu mới'),
   confirmNewPassword: Yup.string()
     .oneOf([Yup.ref('newPassword')], 'Mật khẩu xác nhận không khớp')
     .required('Vui lòng xác nhận mật khẩu mới'),
 })
 
-export const bookingSchema = Yup.object({
-  bookingDate: Yup.mixed()
-    .required('Vui lòng chọn ngày đặt sân')
-    .test('not-past', 'Ngày đặt không được ở quá khứ', (value) => {
-      const apiDate = toApiDate(value)
-      if (!apiDate) return false
-      return apiDate >= getTodayApiDate()
-    }),
-  startTime: Yup.string()
-    .required('Vui lòng chọn giờ bắt đầu')
-    .test('valid-start-hour', `Giờ bắt đầu phải tròn giờ trong khung ${OPENING_HOUR}:00 - ${CLOSING_HOUR - 1}:00`, (value) => {
-      const hour = parseHour(value)
-      return hour !== null && hour >= OPENING_HOUR && hour < CLOSING_HOUR
-    }),
-  endTime: Yup.string()
-    .required('Vui lòng chọn giờ kết thúc')
-    .test('valid-end-hour', `Giờ kết thúc phải tròn giờ trong khung ${OPENING_HOUR + 1}:00 - ${CLOSING_HOUR}:00`, (value) => {
-      const hour = parseHour(value)
-      return hour !== null && hour > OPENING_HOUR && hour <= CLOSING_HOUR
-    })
-    .test('after-start', 'Giờ kết thúc phải sau giờ bắt đầu', function (value) {
-      const startHour = parseHour(this.parent.startTime)
-      const endHour = parseHour(value)
-      if (startHour === null || endHour === null) return true
-      return endHour > startHour
-    })
-    .test(
-      'duration-limit',
-      `Thời lượng mỗi lượt đặt từ ${MIN_BOOKING_HOURS} đến ${MAX_BOOKING_HOURS} giờ`,
-      function (value) {
+export function createBookingSchema(openHour = OPENING_HOUR, closeHour = CLOSING_HOUR) {
+  const safeOpen = Number.isInteger(openHour) && openHour >= 0 && openHour <= 23 ? openHour : OPENING_HOUR
+  const safeClose =
+    Number.isInteger(closeHour) && closeHour > safeOpen && closeHour <= 24 ? closeHour : CLOSING_HOUR
+
+  return Yup.object({
+    bookingDate: Yup.mixed()
+      .required('Vui lòng chọn ngày đặt sân')
+      .test('not-past', 'Ngày đặt không được ở quá khứ', (value) => {
+        const apiDate = toApiDate(value)
+        if (!apiDate) return false
+        return apiDate >= getTodayApiDate()
+      }),
+    startTime: Yup.string()
+      .required('Vui lòng chọn giờ bắt đầu')
+      .test(
+        'valid-start-hour',
+        `Giờ bắt đầu phải tròn giờ trong khung ${String(safeOpen).padStart(2, '0')}:00 - ${String(safeClose - 1).padStart(2, '0')}:00`,
+        (value) => {
+          const hour = parseHour(value)
+          return hour !== null && hour >= safeOpen && hour < safeClose
+        },
+      ),
+    endTime: Yup.string()
+      .required('Vui lòng chọn giờ kết thúc')
+      .test(
+        'valid-end-hour',
+        `Giờ kết thúc phải tròn giờ trong khung ${String(safeOpen + 1).padStart(2, '0')}:00 - ${String(safeClose).padStart(2, '0')}:00`,
+        (value) => {
+          const hour = parseHour(value)
+          return hour !== null && hour > safeOpen && hour <= safeClose
+        },
+      )
+      .test('after-start', 'Giờ kết thúc phải sau giờ bắt đầu', function (value) {
         const startHour = parseHour(this.parent.startTime)
         const endHour = parseHour(value)
-        if (startHour === null || endHour === null || endHour <= startHour) return true
-        const duration = endHour - startHour
-        return duration >= MIN_BOOKING_HOURS && duration <= MAX_BOOKING_HOURS
-      },
-    ),
-  note: Yup.string().trim().nullable().max(255, 'Ghi chú tối đa 255 ký tự'),
-})
+        if (startHour === null || endHour === null) return true
+        return endHour > startHour
+      })
+      .test(
+        'duration-limit',
+        `Thời lượng mỗi lượt đặt từ ${MIN_BOOKING_HOURS} đến ${MAX_BOOKING_HOURS} giờ`,
+        function (value) {
+          const startHour = parseHour(this.parent.startTime)
+          const endHour = parseHour(value)
+          if (startHour === null || endHour === null || endHour <= startHour) return true
+          const duration = endHour - startHour
+          return duration >= MIN_BOOKING_HOURS && duration <= MAX_BOOKING_HOURS
+        },
+      ),
+    note: Yup.string().trim().nullable().max(255, 'Ghi chú tối đa 255 ký tự'),
+  })
+}
+
+export const bookingSchema = createBookingSchema()
 
 export const facilitySchema = Yup.object({
   name: Yup.string()
@@ -140,8 +159,11 @@ export const facilitySchema = Yup.object({
   district: Yup.string()
     .trim()
     .max(100, 'Quận/huyện tối đa 100 ký tự')
-    .required('Vui lòng chọn quận/huyện'),
-  city: Yup.string().trim().nullable().max(100, 'Tỉnh/thành phố tối đa 100 ký tự'),
+    .required('Vui lòng nhập hoặc chọn quận/huyện'),
+  city: Yup.string()
+    .trim()
+    .max(100, 'Tỉnh/thành phố tối đa 100 ký tự')
+    .required('Vui lòng nhập tỉnh/thành phố'),
   phone: optionalPhoneField,
   openTime: Yup.string().trim().required('Vui lòng chọn giờ mở cửa'),
   closeTime: Yup.string()
@@ -170,7 +192,7 @@ export const courtSchema = Yup.object({
   description: Yup.string().trim().nullable(),
   pricePerHour: Yup.number()
     .typeError('Giá theo giờ phải là số hợp lệ')
-    .positive('Giá theo giờ phải lớn hơn 0')
+    .min(1000, 'Giá theo giờ tối thiểu là 1.000 VNĐ')
     .required('Vui lòng nhập giá theo giờ'),
   imageUrl: optionalImageUrlField,
   status: Yup.string()
@@ -194,6 +216,7 @@ export const adminCreateUserSchema = Yup.object({
   phone: optionalPhoneField,
   password: Yup.string()
     .min(6, 'Mật khẩu tối thiểu 6 ký tự')
+    .max(100, 'Mật khẩu tối đa 100 ký tự')
     .required('Vui lòng nhập mật khẩu khởi tạo'),
   role: Yup.string()
     .oneOf([ROLES.USER, ROLES.OWNER], 'Chỉ hỗ trợ tạo tài khoản USER hoặc OWNER')
